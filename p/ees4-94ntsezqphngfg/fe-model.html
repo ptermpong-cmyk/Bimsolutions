@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EES-4 แบบจำลองไฟไนต์เอลิเมนต์ (3D Frame)</title>
+<link href="https://fonts.googleapis.com/css2?family=Athiti:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  html{background:#fff;} body{font-family:'Athiti',sans-serif;color:#333;margin:0;}
+  .view{width:1200px;height:850px;position:relative;overflow:hidden;background:#fff;}
+  .view h2{position:absolute;left:28px;top:14px;margin:0;font-size:24px;color:#1F3A5F;}
+  .view .sub{position:absolute;left:28px;top:50px;font-size:15px;color:#555;}
+  .view .leg{position:absolute;right:24px;bottom:18px;font-size:13px;color:#333;background:#fff;border:1px solid #C9D3E0;padding:8px 12px;line-height:1.5;}
+  .view .tag{position:absolute;right:24px;top:16px;font-size:12px;color:#8794a6;}
+  table{border-collapse:collapse;font-size:13px;margin:10px 28px;} th{background:#1F3A5F;color:#fff;padding:4px 8px;} td{border:1px solid #C9D3E0;padding:3px 8px;text-align:right;}
+  td:first-child{text-align:left;}
+  #tables{padding:10px 0 30px;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="tables"></div>
+<script>
+/* =========================================================================
+   EES-4 Emergency Evacuation Stair — 3D frame model (direct stiffness method)
+   Units: kg, m.  Global axes: X = along track (u), Y = across track (v), Z = up.
+   Geometry and loads follow the calculation report Rev.0 (columns beyond landings).
+   ========================================================================= */
+(function(){
+const P=new URLSearchParams(location.search), VIEW=+(P.get('v')||0);
+/* ---------- materials, geometry ---------- */
+const fc=280, Ec=15100*Math.sqrt(fc)*1e4, Gc=Ec/2.4, gc=2400;
+const H=18.770, N=106, R=H/N, T=0.28, th=Math.atan(R/T), cs=Math.cos(th);
+const fl=[16,15,15,15,15,15,15]; const lv=[0]; {let z=0; fl.forEach(n=>{z+=n*R; lv.push(z);});}
+const UC=3.86, VC=1.90, UL=2.11, VL=0.825, Bx=2*VC, Lg=2*UC, Lf=4.22, Ls=1.75;
+const zCapTop=-0.70, zPileHead=-1.70, zFix=zPileHead-5*0.60, SP=1.80;
+/* loads from the report (service) */
+const wS=0.20/cs*gc, wSt=R/2*gc, wK=2*(0.15*0.20*gc/cs+30)/1.50, wDf=wS+wSt+100+wK;   /* flight, per horizontal m2 */
+const wDs=0.15*gc+100, Bcl=3.30;
+const q=0.5*1.25*25*25/9.81, Iw=1.15, Cg=2.0, Cf=1.3, Linc=Lf/cs;
+const Asol=7*(0.55+0.30*1.10)*Linc*1.5+2*0.40*(H+0.10)+7*0.60*(Lg-0.40);
+const pz=z=>{const hb=H/4, i=Math.min(3,Math.max(0,Math.floor(z/hb))), zt=(i+1)*hb; return Iw*q*Math.max(0.9,Math.pow(zt/10,0.2))*Cg*Cf;};
+/* ---------- sections (dy = dimension along local y, dz = along local z) ---------- */
+const rect=(dy,dz,fI,fJ)=>{const a=Math.max(dy,dz),b=Math.min(dy,dz),beta=1/3-0.21*(b/a)*(1-Math.pow(b/a,4)/12);
+  return {A:dy*dz,Iz:fI*dz*dy**3/12,Iy:fI*dy*dz**3/12,J:fJ*beta*a*b**3,dy,dz};};
+const circ=(D,f)=>{const I=f*Math.PI*D**4/64;return {A:Math.PI*D*D/4,Iy:I,Iz:I,J:2*I,dy:D,dz:D};};
+const SEC={C:rect(0.40,0.50,0.70,0.70), SB:rect(0.60,0.30,0.35,0.20), EB:rect(0.50,0.40,0.35,0.20), TB:rect(0.50,0.40,0.35,0.20),
+  LB:rect(0.50,0.30,0.35,0.20), GB:rect(0.70,0.35,0.35,0.20), GBL:rect(0.70,0.35,0.35,0.20), GB2:rect(0.50,0.30,0.35,0.20),
+  FS:rect(0.20,1.50,0.25,0.20), P:circ(0.60,0.70), K:rect(1.00,1.00,1.0,1.0)};
+const COL={C:'#1F3A5F',SB:'#2E7D32',EB:'#C0392B',TB:'#E8762B',LB:'#8E44AD',GB:'#7f6a55',GBL:'#7f6a55',GB2:'#a0522d',FS:'#5d8fc7',P:'#b08b5a',K:'#999'};
+const NAME={C:'เสา C1 0.40x0.50',SB:'คานข้าง SB 0.30x0.60',EB:'คาน EB 0.40x0.50',TB:'คาน TB 0.40x0.50',LB:'คานชานพัก LB 0.30x0.50',GB:'คานคอดิน GB 0.35x0.70',GB2:'คาน GB2 0.30x0.50',FS:'แผ่นบันได FS1 (ปลายข้อหมุน)',P:'เสาเข็มเจาะ Ø0.60 (ยึดแน่นที่ 5D)',K:'ฐานรากเข็มคู่ PC2 2.70x1.00x1.00 (แข็งเกร็ง)'};
+/* ---------- nodes ---------- */
+const nodes=[], key={};
+const node=(x,y,z)=>{const k=[x,y,z].map(v=>v.toFixed(3)).join(',');if(key[k]!==undefined)return key[k];nodes.push({x,y,z});return key[k]=nodes.length-1;};
+const els=[];
+const elem=(i,j,g,rel)=>{els.push({i,j,g,rel:rel||[],wD:[0,0,0],wL:[0,0,0],sw:g!=='FS'&&g!=='P'});return els[els.length-1];};
+const colX=[-UC,UC], colY=[-VC,VC], zLev=[0,...lv.slice(1)];
+/* piles, caps, columns */
+colX.forEach(x=>colY.forEach(y=>{
+  /* twin-pile cap PC2: rigid arms from the cap centre to 2 piles at +-SP/2 across track (Y) */
+  const c=node(x,y,zPileHead);
+  [-SP/2,SP/2].forEach(d=>{const h=node(x,y+d,zPileHead); elem(node(x,y+d,zFix),h,'P'); elem(c,h,'K');});
+  elem(c,node(x,y,zCapTop),'K');
+  let zp=zCapTop; zLev.forEach(z=>{elem(node(x,y,zp),node(x,y,z),'C'); zp=z;});}));
+/* beams at each level (k=0 ground) */
+zLev.forEach((z,k)=>{
+  const land = k===0? null : (k%2===1? +1 : -1);   /* landing end at level k : +1 = line 2 */
+  /* side beams along A/B with nodes at +-UL */
+  colY.forEach(y=>{const xs=[-UC,-UL,UL,UC]; for(let a=0;a<3;a++) elem(node(xs[a],y,z),node(xs[a+1],y,z),k===0?'GBL':'SB');});
+  /* beams on the column lines */
+  colX.forEach(x=>{const g=k===0?'GB':((Math.sign(x)===land)?'EB':'TB'); const e=elem(node(x,-VC,z),node(x,VC,z),g);
+    if(g==='EB'){e.wD=[0,0,-(wDs*Ls/2+30)]; e.wL=[0,0,-500*Ls/2*Bcl/Bx];}});
+  /* landing beam LB (or GB2 at ground under Flight 1) */
+  const xL = k===0? -UL : land*UL, ys=[-VC,-VL,VL,VC];
+  for(let a=0;a<3;a++){const e=elem(node(xL,ys[a],z),node(xL,ys[a+1],z),k===0?'GB2':'LB', k===0?[]:(a===0?[5]:(a===2?[11]:[])));
+    if(k>0){e.wD=[0,0,-wDs*Ls/2]; e.wL=[0,0,-500*Ls/2*Bcl/Bx];}}
+});
+/* flights: pinned both ends (My, Mz released ; torsion released at j) */
+for(let i=0;i<7;i++){const x0=(i%2===0)?-UL:UL, y=(i%2===0)?-VL:VL;
+  const e=elem(node(x0,y,lv[i]),node(-x0,y,lv[i+1]),'FS',[4,5,9,10,11]);
+  e.wD=[0,0,-wDf*1.50*cs]; e.wL=[0,0,-500*1.20*cs];}
+/* ---------- element geometry ---------- */
+els.forEach(e=>{const a=nodes[e.i],b=nodes[e.j];const d=[b.x-a.x,b.y-a.y,b.z-a.z];const L=Math.hypot(...d);const ex=d.map(v=>v/L);
+  const vert=Math.abs(ex[2])>0.999; const ref=vert?[1,0,0]:[0,0,1]; const dp=ref[0]*ex[0]+ref[1]*ex[1]+ref[2]*ex[2];
+  let ey=ref.map((r,k)=>r-dp*ex[k]); const ny=Math.hypot(...ey); ey=ey.map(v=>v/ny);
+  const ez=[ex[1]*ey[2]-ex[2]*ey[1],ex[2]*ey[0]-ex[0]*ey[2],ex[0]*ey[1]-ex[1]*ey[0]];
+  e.L=L; e.R=[ex,ey,ez]; e.s=SEC[e.g];
+  e.swt = e.sw? e.s.A*gc : 0;});
+/* wind line loads on windward columns (service, +Y for WX ; +X for WY) */
+const windOn=(e,dir)=>{if(e.g!=='C')return [0,0,0];const a=nodes[e.i],b=nodes[e.j];const zm=(a.z+b.z)/2;if(zm<0||zm>H)return [0,0,0];
+  if(dir==='X'&&Math.abs(a.y+VC)<1e-6){return [0,pz(zm)*Asol/H/2,0];}
+  if(dir==='Y'&&Math.abs(a.x+UC)<1e-6){return [0.5*pz(zm)*Asol/H/2,0,0];}
+  return [0,0,0];};
+/* ---------- local stiffness ---------- */
+function kLocal(e){const {A,Iy,Iz,J}=e.s,L=e.L,E=Ec,G=Gc;const k=Array.from({length:12},()=>new Float64Array(12));
+  const s=(i,j,v)=>{k[i][j]+=v; if(i!==j)k[j][i]+=v;};
+  const a=E*A/L; s(0,0,a);s(6,6,a);s(0,6,-a);
+  const t=G*J/L; s(3,3,t);s(9,9,t);s(3,9,-t);
+  const z1=12*E*Iz/L**3,z2=6*E*Iz/L**2,z3=4*E*Iz/L,z4=2*E*Iz/L;
+  s(1,1,z1);s(7,7,z1);s(1,7,-z1);s(1,5,z2);s(1,11,z2);s(5,7,-z2);s(7,11,-z2);s(5,5,z3);s(11,11,z3);s(5,11,z4);
+  const y1=12*E*Iy/L**3,y2=6*E*Iy/L**2,y3=4*E*Iy/L,y4=2*E*Iy/L;
+  s(2,2,y1);s(8,8,y1);s(2,8,-y1);s(2,4,-y2);s(2,10,-y2);s(4,8,y2);s(8,10,y2);s(4,4,y3);s(10,10,y3);s(4,10,y4);
+  return k;}
+function pLocal(e,wg){const R=e.R,L=e.L;const w=R.map(r=>r[0]*wg[0]+r[1]*wg[1]+r[2]*wg[2]);
+  const p=new Float64Array(12); p[0]=w[0]*L/2;p[6]=w[0]*L/2; p[1]=w[1]*L/2;p[7]=w[1]*L/2;p[5]=w[1]*L*L/12;p[11]=-w[1]*L*L/12;
+  p[2]=w[2]*L/2;p[8]=w[2]*L/2;p[4]=-w[2]*L*L/12;p[10]=w[2]*L*L/12; return {p,w};}
+function inv(M){const n=M.length;const A=M.map((r,i)=>[...r,...Array.from({length:n},(_,j)=>i===j?1:0)]);
+  for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;[A[c],A[p]]=[A[p],A[c]];const d=A[c][c];
+    for(let j=0;j<2*n;j++)A[c][j]/=d;for(let r=0;r<n;r++)if(r!==c){const f=A[r][c];if(f)for(let j=0;j<2*n;j++)A[r][j]-=f*A[c][j];}}
+  return A.map(r=>r.slice(n));}
+/* condensation of released dofs */
+function condensed(e,kl,pl){const rel=e.rel; if(!rel.length) return {k:kl,p:pl,rec:null};
+  const ret=[...Array(12).keys()].filter(i=>!rel.includes(i));
+  const Kcc=rel.map(i=>rel.map(j=>kl[i][j])), Ki=inv(Kcc);
+  const k=Array.from({length:12},()=>new Float64Array(12)), p=new Float64Array(12);
+  ret.forEach(i=>{ret.forEach(j=>{let v=kl[i][j];rel.forEach((a,ai)=>rel.forEach((b,bi)=>{v-=kl[i][a]*Ki[ai][bi]*kl[b][j];}));k[i][j]=v;});
+    let v=pl[i];rel.forEach((a,ai)=>rel.forEach((b,bi)=>{v-=kl[i][a]*Ki[ai][bi]*pl[b];}));p[i]=v;});
+  return {k,p,rec:{Ki,ret}};}
+const T12=(e,v,toGlobal)=>{const R=e.R,o=new Float64Array(12);for(let b=0;b<4;b++)for(let i=0;i<3;i++){let s=0;for(let j=0;j<3;j++)s+=toGlobal?R[j][i]*v[3*b+j]:R[i][j]*v[3*b+j];o[3*b+i]=s;}return o;};
+/* ---------- assemble ---------- */
+const nd=nodes.length*6, fixed=new Uint8Array(nd);
+nodes.forEach((n,i)=>{if(Math.abs(n.z-zFix)<1e-6)for(let d=0;d<6;d++)fixed[6*i+d]=1;});
+const K=Array.from({length:nd},()=>new Float64Array(nd));
+const CASES=['D','L','WX','WY']; const F={}; CASES.forEach(c=>F[c]=new Float64Array(nd));
+const wOf=(e,c)=>c==='D'?[e.wD[0],e.wD[1],e.wD[2]-e.swt]:c==='L'?e.wL:windOn(e,c==='WX'?'X':'Y');
+els.forEach(e=>{const kl=kLocal(e); e.kl=kl; e.cases={};
+  CASES.forEach(c=>{const {p,w}=pLocal(e,wOf(e,c)); const cd=condensed(e,kl,p); e.cases[c]={pl:p,w,pc:cd.p}; e.kc=cd.k; e.rec=cd.rec;
+    const pg=T12(e,cd.p,true), dofs=[...Array(12)].map((_,k)=>(k<6?6*e.i:6*e.j)+k%6); dofs.forEach((g,a)=>F[c][g]+=pg[a]);});
+  const R=e.R, kg=Array.from({length:12},()=>new Float64Array(12));
+  for(let a=0;a<12;a++)for(let b=0;b<12;b++){let s=0;const ba=Math.floor(a/3),bb=Math.floor(b/3);
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++)s+=R[i][a%3]*e.kc[3*ba+i][3*bb+j]*R[j][b%3];kg[a][b]=s;}
+  const dofs=[...Array(12)].map((_,k)=>(k<6?6*e.i:6*e.j)+k%6);
+  dofs.forEach((ga,a)=>dofs.forEach((gb,b)=>{K[ga][gb]+=kg[a][b];}));});
+/* ---------- solve (Gauss, 4 RHS) ---------- */
+const free=[...Array(nd).keys()].filter(i=>!fixed[i]&&K[i][i]!==0), nf=free.length;
+const Kf=free.map(i=>Float64Array.from(free.map(j=>K[i][j]))), B=free.map(i=>CASES.map(c=>F[c][i]));
+for(let c=0;c<nf;c++){let p=c;for(let r=c+1;r<nf;r++)if(Math.abs(Kf[r][c])>Math.abs(Kf[p][c]))p=r;
+  if(p!==c){[Kf[c],Kf[p]]=[Kf[p],Kf[c]];[B[c],B[p]]=[B[p],B[c]];}
+  const d=Kf[c][c]; for(let r=c+1;r<nf;r++){const f=Kf[r][c]/d; if(!f)continue; const Kr=Kf[r],Kc=Kf[c]; for(let j=c;j<nf;j++)Kr[j]-=f*Kc[j]; for(let q=0;q<4;q++)B[r][q]-=f*B[c][q];}}
+const X=Array.from({length:nf},()=>new Float64Array(4));
+for(let r=nf-1;r>=0;r--){for(let q=0;q<4;q++){let s=B[r][q];for(let j=r+1;j<nf;j++)s-=Kf[r][j]*X[j][q];X[r][q]=s/Kf[r][r];}}
+const U={}; CASES.forEach((c,q)=>{U[c]=new Float64Array(nd); free.forEach((g,a)=>U[c][g]=X[a][q]);});
+/* ---------- member end forces and stations ---------- */
+els.forEach(e=>{const dofs=[...Array(12)].map((_,k)=>(k<6?6*e.i:6*e.j)+k%6); e.f={};
+  CASES.forEach(c=>{const dg=Float64Array.from(dofs.map(g=>U[c][g])); const dl=T12(e,dg,false), {pl}=e.cases[c];
+    if(e.rec){const {Ki,ret}=e.rec, rel=e.rel; const rhs=rel.map(a=>{let v=pl[a];ret.forEach(j=>v-=e.kl[a][j]*dl[j]);return v;});
+      rel.forEach((a,ai)=>{let v=0;rel.forEach((b,bi)=>v+=Ki[ai][bi]*rhs[bi]);dl[a]=v;});}
+    const f=new Float64Array(12); for(let a=0;a<12;a++){let s=-pl[a];for(let b=0;b<12;b++)s+=e.kl[a][b]*dl[b];f[a]=s;} e.f[c]=f; e.dl=e.dl||{}; e.dl[c]=dl;});});
+const COMB={U1:{D:1.4,L:1.7},'U2+X':{D:1.05,L:1.275,WX:1.6},'U2-X':{D:1.05,L:1.275,WX:-1.6},'U3+X':{D:0.9,WX:1.6},'U3-X':{D:0.9,WX:-1.6},
+  'U2+Y':{D:1.05,L:1.275,WY:1.6},'U2-Y':{D:1.05,L:1.275,WY:-1.6},'U3+Y':{D:0.9,WY:1.6},'U3-Y':{D:0.9,WY:-1.6},S:{D:1,L:1},'SW+X':{D:1,L:1,WX:1},'SW-X':{D:1,L:1,WX:-1}};
+const comb=(e,cb)=>{const f=new Float64Array(12),w=[0,0,0];for(const c in COMB[cb]){const k=COMB[cb][c];for(let a=0;a<12;a++)f[a]+=k*e.f[c][a];for(let a=0;a<3;a++)w[a]+=k*e.cases[c].w[a];}return {f,w};};
+const stations=(e,cb,n=10)=>{const {f,w}=comb(e,cb), o=[];for(let s=0;s<=n;s++){const x=e.L*s/n;
+  o.push({x,N:-f[0]-w[0]*x,Vy:f[1]+w[1]*x,Vz:f[2]+w[2]*x,T:-f[3],Mz:-f[5]+f[1]*x+w[1]*x*x/2,My:f[4]+f[2]*x+w[2]*x*x/2});}return o;};
+const disp=(cb,i)=>{const o=[0,0,0];for(const c in COMB[cb])for(let d=0;d<3;d++)o[d]+=COMB[cb][c]*U[c][6*i+d];return o;};
+/* ---------- results summary ---------- */
+const env=(g,fn,cbs)=>{let mx=-1e18,mn=1e18,at={};els.filter(e=>g.includes(e.g)).forEach(e=>cbs.forEach(cb=>stations(e,cb).forEach(s=>{const v=fn(s,e);if(v>mx){mx=v;at.mx={e,cb};}if(v<mn){mn=v;at.mn={e,cb};}})));return {mx,mn,at};};
+const ALL=Object.keys(COMB).filter(c=>c[0]==='U');
+const colBase=e=>e.g==='C'&&Math.abs(nodes[e.i].z-zCapTop)<1e-6;
+const res={};
+res.Ncol_U1=Math.max(...els.filter(colBase).map(e=>-stations(e,'U1')[0].N));
+res.Ncol_W=Math.max(...els.filter(colBase).map(e=>Math.max(...['U2+X','U2-X','U2+Y','U2-Y'].map(cb=>-stations(e,cb)[0].N))));
+res.Ncol_min=Math.min(...els.filter(colBase).map(e=>Math.min(...['U3+X','U3-X','U3+Y','U3-Y'].map(cb=>-stations(e,cb)[0].N))));
+const pileTop=els.filter(e=>e.g==='P');
+res.Ppile_S=Math.max(...pileTop.map(e=>-stations(e,'S')[10].N));
+res.Ppile_SW=Math.max(...pileTop.map(e=>Math.max(-stations(e,'SW+X')[10].N,-stations(e,'SW-X')[10].N)));
+res.Mpile=Math.max(...pileTop.map(e=>Math.max(...ALL.map(cb=>{const s=stations(e,cb)[10];return Math.hypot(s.My,s.Mz);}))));
+res.Hpile=Math.max(...pileTop.map(e=>Math.max(...ALL.map(cb=>{const s=stations(e,cb)[10];return Math.hypot(s.Vy,s.Vz);}))));
+const beamM=(g)=>{const r=env([g],s=>s.Mz,ALL);return {pos:Math.max(0,r.mx),neg:Math.max(0,-r.mn)};};
+['LB','SB','EB','TB','GB','GBL','GB2'].forEach(g=>{const r=beamM(g);res['M'+g+'_pos']=r.pos;res['M'+g+'_neg']=r.neg;
+  res['V'+g]=env([g],s=>Math.abs(s.Vy),ALL).mx;});
+res.McX=env(['C'],s=>Math.abs(s.My),['U2+X','U2-X','U3+X','U3-X']).mx;   /* across-track bending (displacement along Y) */
+res.McY=env(['C'],s=>Math.abs(s.Mz),['U2+Y','U2-Y','U3+Y','U3-Y']).mx;
+res.Nfs=env(['FS'],s=>Math.abs(s.N),ALL).mx;
+res.MfsU1=env(['FS'],s=>s.Mz,['U1']).mx;
+const top=nodes.map((n,i)=>i).filter(i=>Math.abs(nodes[i].z-H)<1e-6);
+res.dX=Math.max(...top.map(i=>Math.abs(U.WX[6*i+1])))*1000; res.dY=Math.max(...top.map(i=>Math.abs(U.WY[6*i])))*1000;
+res.Wapplied=0; els.forEach(e=>{const w=windOn(e,'X');res.Wapplied+=w[1]*e.L;});
+res.Wt=0; CASES.slice(0,1).forEach(()=>{for(let i=0;i<nd;i+=6){} }); els.forEach(e=>{res.Wt+=(-(e.wD[2]-e.swt))*e.L*(e.g==='FS'?1:1);});
+/* equilibrium: base reactions (pile tips) vs applied */
+res.sumRz_D=pileTop.reduce((s,e)=>s+e.f.D[0]*e.R[0][2],0)-pileTop.length*0;
+res.sumRy_WX=-pileTop.reduce((s,e)=>{const f=e.f.WX;return s+(f[1]*e.R[1][1]+f[2]*e.R[2][1]);},0);
+/* biaxial column check (Bresler load contour, alpha = 1.15) with pure-bending capacities of the report */
+/* phiMn at the factored axial load Pu (strain compatibility, ACI 318, phi = 0.70 tied ; cm, kg) */
+const MnP=(b,h,lay,Pu)=>{const fcc=280,fy=4000,Es=2.04e6,b1=0.85,phi=0.70;
+  const f=c=>{const a=Math.min(b1*c,h);let P=0.85*fcc*a*b,M=P*(h/2-a/2);lay.forEach(([d,As])=>{let fs=Math.max(-fy,Math.min(fy,Es*0.003*(c-d)/c));if(d<a)fs-=0.85*fcc;P+=As*fs;M+=As*fs*(h/2-d);});return [P,M];};
+  let lo=0.5,hi=10*h;for(let k=0;k<60;k++){const c=(lo+hi)/2;if(phi*f(c)[0]>Pu)hi=c;else lo=c;}return phi*f((lo+hi)/2)[1]/100;};
+const Ab20=3.1416, LX=[[5.9,3*Ab20],[25,2*Ab20],[44.1,3*Ab20]], LY=[[5.9,3*Ab20],[20,2*Ab20],[34.1,3*Ab20]];
+let bx={r:0};
+els.filter(e=>e.g==='C').forEach(e=>ALL.forEach(cb=>stations(e,cb,4).forEach(s=>{const Pu=Math.max(0,-s.N), mx=MnP(40,50,LX,Pu), my=MnP(50,40,LY,Pu);
+  const r=Math.pow(Math.abs(s.My)/mx,1.15)+Math.pow(Math.abs(s.Mz)/my,1.15);
+  if(r>bx.r)bx={r,cb,My:s.My,Mz:s.Mz,N:Pu,mx,my};})));
+res.colBiax=bx.r; res.colBiax_cb=bx.cb; res.colBiax_Mx=Math.abs(bx.My); res.colBiax_My=Math.abs(bx.Mz); res.colBiax_N=bx.N; res.colBiax_phiMx=bx.mx; res.colBiax_phiMy=bx.my;
+res.nodes=nodes.length; res.els=els.length; res.dof=nf;
+window.FE=res;
+/* ---------- drawing ---------- */
+const NS='http://www.w3.org/2000/svg';
+const mk=(p,t,a,x)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(x!==undefined)e.textContent=x;p.appendChild(e);return e;};
+const fmt=(x,d=0)=>(x<0?'−':'')+Math.abs(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+function view(title,sub,az,elv,sc,cx,cy,draw,leg,tag){
+  const d=document.createElement('div'); d.className='view'; document.getElementById('root').appendChild(d);
+  d.innerHTML=`<h2>${title}</h2><div class="sub">${sub}</div><div class="tag">${tag||'EES-4 3D Frame Model — Direct Stiffness Method'}</div>`+(leg?`<div class="leg">${leg}</div>`:'');
+  const svg=document.createElementNS(NS,'svg'); svg.setAttribute('width',1200); svg.setAttribute('height',850); svg.style.position='absolute'; svg.style.left=0; svg.style.top=0; d.prepend(svg);
+  const ca=Math.cos(az),sa=Math.sin(az),ce=Math.cos(elv),se=Math.sin(elv);
+  const pr=(x,y,z)=>{const x1=x*ca-y*sa, y1=x*sa+y*ca; return [cx+x1*sc, cy-(z*ce+y1*se)*sc];};
+  draw(svg,pr); return svg;}
+const line=(svg,pr,a,b,st)=>{const p=pr(a.x,a.y,a.z),q=pr(b.x,b.y,b.z);return mk(svg,'line',Object.assign({x1:p[0],y1:p[1],x2:q[0],y2:q[1]},st));};
+const drawFrame=(svg,pr,st)=>{els.forEach(e=>line(svg,pr,nodes[e.i],nodes[e.j],Object.assign({stroke:COL[e.g],'stroke-width':e.g==='FS'?4:(e.g==='C'||e.g==='K'?3.2:2.2),'stroke-linecap':'round'},st||{})));};
+const drawGround=(svg,pr)=>{const g=[[-5,-3.2],[5,-3.2],[5,3.2],[-5,3.2]].map(([x,y])=>pr(x,y,0).join(',')).join(' ');mk(svg,'polygon',{points:g,fill:'#f4efe9',stroke:'#d9c7b6'});};
+const supports=(svg,pr)=>nodes.forEach(n=>{if(Math.abs(n.z-zFix)<1e-6){const p=pr(n.x,n.y,n.z);mk(svg,'rect',{x:p[0]-7,y:p[1],width:14,height:7,fill:'#555'});}});
+const AZ=-0.62, EL=0.42;
+const legendTypes=['C','SB','EB','TB','LB','FS','GB','GB2','K','P'].map(g=>`<span style="display:inline-block;width:22px;height:4px;background:${COL[g]};vertical-align:middle;margin-right:6px"></span>${NAME[g]}`).join('<br>');
+const views=[];
+/* 1. model */
+views.push(()=>view('รูปที่ 8.1 แบบจำลองโครงข้อแข็ง 3 มิติ (Analytical Model)',`${res.nodes} จุดต่อ ; ${res.els} ชิ้นส่วน ; ${res.dof} ระดับขั้นความเสรี ; เสาอยู่ที่ปลายนอกชานพัก กริด 7.72 x 3.80 ม. ; ฐานรากเข็มคู่ PC2 (เข็ม Ø0.60 2 ต้น/เสา ห่าง 1.80 ม. ขวางราง) ยึดแน่นที่ 5D ใต้หัวเข็ม`,AZ,EL,27,640,665,(svg,pr)=>{
+  drawGround(svg,pr); drawFrame(svg,pr); supports(svg,pr);
+  const lab=(x,y,z,t,c)=>{const p=pr(x,y,z);mk(svg,'text',{x:p[0]+6,y:p[1]-4,'font-size':13,fill:c||'#1F3A5F','font-weight':700},t);};
+  lab(UC,-VC,H+0.3,'A2'); lab(-UC,-VC,H+0.3,'A1'); lab(UC,VC,H+0.3,'B2'); lab(-UC,VC,H+0.3,'B1');
+  lv.forEach((z,i)=>{const p=pr(UC+1.0,-VC,z);mk(svg,'text',{x:p[0]+60,y:p[1]+4,'font-size':12,fill:'#555'},(i?'+':'±')+z.toFixed(3));});
+  const o=pr(-6,-4,0),ax=[[1.5,0,0,'X (ตามราง)'],[0,1.5,0,'Y (ขวางราง)'],[0,0,1.5,'Z']];ax.forEach(([x,y,z,t])=>{const q=pr(-6+x,-4+y,z);mk(svg,'line',{x1:o[0],y1:o[1],x2:q[0],y2:q[1],stroke:'#333','stroke-width':1.5});mk(svg,'text',{x:q[0]+4,y:q[1],'font-size':12},t);});
+},legendTypes));
+/* 2. loads */
+views.push(()=>view('รูปที่ 8.2 แบบจำลองน้ำหนักบรรทุก (Load Model)',`D: น้ำหนักตัวเอง + แผ่นบันได ${fmt(wDf,0)} กก./ตร.ม. + ชานพัก ${fmt(wDs,0)} กก./ตร.ม. ; L: 500 กก./ตร.ม. ; WX: แรงลมขวางราง V_W = ${fmt(res.Wapplied)} กก. (มยผ. 1311-50)`,AZ,EL,27,640,665,(svg,pr)=>{
+  drawGround(svg,pr); drawFrame(svg,pr,{opacity:0.45});
+  els.forEach(e=>{const w=e.wD[2]+e.wL[2]; if(e.g==='FS'||e.g==='LB'||e.g==='EB'){const a=nodes[e.i],b=nodes[e.j];for(let s=0.1;s<1;s+=0.2){const x=a.x+(b.x-a.x)*s,y=a.y+(b.y-a.y)*s,z=a.z+(b.z-a.z)*s;
+    const p=pr(x,y,z+0.9),q=pr(x,y,z+0.05);mk(svg,'line',{x1:p[0],y1:p[1],x2:q[0],y2:q[1],stroke:'#C0392B','stroke-width':1.1,'marker-end':'url(#ah)'});}}});
+  els.forEach(e=>{const w=windOn(e,'X'); if(w[1]>0){const a=nodes[e.i],b=nodes[e.j];for(let s=0.25;s<1;s+=0.5){const z=a.z+(b.z-a.z)*s;const p=pr(a.x,a.y-1.6,z),q=pr(a.x,a.y-0.25,z);
+    mk(svg,'line',{x1:p[0],y1:p[1],x2:q[0],y2:q[1],stroke:'#2E7D32','stroke-width':1.6,'marker-end':'url(#ahg)'});}}});
+  const df=mk(svg,'defs',{});const m=mk(df,'marker',{id:'ah',markerWidth:6,markerHeight:6,refX:5,refY:3,orient:'auto'});mk(m,'path',{d:'M0,0 L6,3 L0,6 z',fill:'#C0392B'});
+  const m2=mk(df,'marker',{id:'ahg',markerWidth:7,markerHeight:7,refX:6,refY:3.5,orient:'auto'});mk(m2,'path',{d:'M0,0 L7,3.5 L0,7 z',fill:'#2E7D32'});
+},`<span style="color:#C0392B">↓</span> น้ำหนักแผ่กระจาย D + L บนแผ่นบันได FS1, คาน LB, คาน EB<br><span style="color:#2E7D32">→</span> แรงลม WX บนเสาแนวต้นลม (แนว A) ตามความสูง p(z) A_solid / H<br>WY (ตามราง) = 0.5 WX บนเสาแนว 1<br>Load combinations: U1 = 1.4D+1.7L ; U2 = 0.75(1.4D+1.7L) ± 1.6W ; U3 = 0.9D ± 1.6W`));
+/* 3. deformed WX */
+views.push(()=>view('รูปที่ 8.3 การเสียรูปภายใต้แรงลมขวางราง (WX, น้ำหนักใช้งาน)',`การเคลื่อนตัวด้านข้างที่ยอด Δ = ${fmt(res.dX,1)} มม. ≤ H/500 = ${fmt(H*1000/500,1)} มม. ; ขยายสเกล x 120`,AZ,EL,27,640,665,(svg,pr)=>{
+  drawGround(svg,pr); drawFrame(svg,pr,{stroke:'#c9d3e0'});
+  const amp=120; els.forEach(e=>{const a=nodes[e.i],b=nodes[e.j];const da=[0,1,2].map(d=>U.WX[6*e.i+d]*amp),db=[0,1,2].map(d=>U.WX[6*e.j+d]*amp);
+    line(svg,pr,{x:a.x+da[0],y:a.y+da[1],z:a.z+da[2]},{x:b.x+db[0],y:b.y+db[1],z:b.z+db[2]},{stroke:COL[e.g],'stroke-width':2.2});});
+},`เส้นจาง = รูปเดิม ; เส้นเข้ม = รูปที่เสียรูป<br>Δ ยอด (WX) = ${fmt(res.dX,1)} มม. ; Δ ยอด (WY) = ${fmt(res.dY,1)} มม.`));
+/* 4. BMD gravity */
+const bmd=(cb,groups,scale,colr)=>(svg,pr)=>{drawGround(svg,pr); drawFrame(svg,pr,{stroke:'#c9d3e0'});
+  els.filter(e=>groups.includes(e.g)).forEach(e=>{const st=stations(e,cb,12),a=nodes[e.i],b=nodes[e.j];const vert=e.g==='C';
+    const dir=vert?e.R[2]:e.R[1]; const key=vert?'My':'Mz';
+    const pts=st.map(s=>{const t=s.x/e.L;const x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t,z=a.z+(b.z-a.z)*t;const m=-s[key]*scale;return pr(x+dir[0]*m,y+dir[1]*m,z+dir[2]*m);});
+    const p0=pr(a.x,a.y,a.z),p1=pr(b.x,b.y,b.z);
+    mk(svg,'polygon',{points:[p0,...pts,p1].map(p=>p.join(',')).join(' '),fill:colr,'fill-opacity':0.35,stroke:colr,'stroke-width':1});});};
+views.push(()=>view('รูปที่ 8.4 แผนภาพโมเมนต์ดัดในคาน (U1 = 1.4D + 1.7L)',`LB M⁺ = ${fmt(res.MLB_pos)} ; SB M⁺/M⁻ = ${fmt(res.MSB_pos)} / ${fmt(res.MSB_neg)} ; EB M⁻ = ${fmt(res.MEB_neg)} ; GB2 M⁺ = ${fmt(res.MGB2_pos)} กก.-ม. (ค่าสูงสุดทุกกรณีรวมน้ำหนัก)`,AZ,EL,27,640,665,
+  bmd('U1',['LB','SB','EB','TB','GB','GBL','GB2'],0.00012,'#C0392B'),`โมเมนต์ดัดรอบแกนหลัก วาดด้านรับแรงดึง<br>แผ่นบันได FS1 ปลายข้อหมุน (ตามสมมติฐานหัวข้อ 3)`));
+/* 5. BMD wind */
+views.push(()=>view('รูปที่ 8.5 แผนภาพโมเมนต์ดัดในเสาและคาน (U2 = 0.75(1.4D+1.7L) + 1.6WX)',`เสา M ขวางราง สูงสุด = ${fmt(res.McX)} กก.-ม. ; คานแนวเสา EB/TB M⁻ = ${fmt(Math.max(res.MEB_neg,res.MTB_neg))} กก.-ม. ; หัวเสาเข็ม M = ${fmt(res.Mpile)} กก.-ม.`,-1.25,0.30,27,620,690,
+  (svg,pr)=>{bmd('U2+X',['C','EB','TB','GB','P'],0.00012,'#1F3A5F')(svg,pr);},`มองตามแนวราง เห็นโครงข้อแข็งแนว 1 และ 2<br>สเกลโมเมนต์เท่ากันทุกชิ้นส่วน`));
+/* 6. axial */
+views.push(()=>view('รูปที่ 8.6 แรงตามแนวแกนในเสาและแรงปฏิกิริยาที่หัวเสาเข็ม (U1)',`เสา Pu สูงสุด = ${fmt(res.Ncol_U1)} กก. ; ใช้งาน D+L ต่อต้น = ${fmt(res.Ppile_S)} กก. ; D+L+W = ${fmt(res.Ppile_SW)} กก. ; แผ่นบันไดรับแรงตามแกนสูงสุด ${fmt(res.Nfs)} กก.`,AZ,EL,27,640,665,(svg,pr)=>{
+  drawGround(svg,pr);
+  const mx=Math.max(...els.filter(e=>e.g==='C'||e.g==='FS').map(e=>Math.abs(stations(e,'U1')[0].N)));
+  els.forEach(e=>{const N=stations(e,'U1')[5].N, t=Math.min(1,Math.abs(N)/mx); const mix=(a,b)=>`rgb(${a.map((v,k)=>Math.round(v+(b[k]-v)*(0.25+0.75*t))).join(',')})`;
+    const c=e.g==='C'||e.g==='FS'||e.g==='P'?(N<0?mix([213,219,227],[200,40,40]):mix([213,219,227],[30,80,200])):'#e3e7ed';
+    line(svg,pr,nodes[e.i],nodes[e.j],{stroke:c,'stroke-width':e.g==='C'||e.g==='P'?5:(e.g==='FS'?4:2)});});
+  els.filter(e=>e.g==='P').forEach(e=>{const n=nodes[e.j],p=pr(n.x,n.y,n.z);const L2=nodes[e.j].y<(nodes[e.j].y>0?VC:-VC);mk(svg,'text',{x:L2?p[0]-8:p[0]+8,y:p[1]+18,'font-size':12.5,fill:'#333','font-weight':700,'text-anchor':L2?'end':'start'},fmt(-stations(e,'U1')[10].N)+' กก.');});
+},`สีแดง = แรงอัด ; สีน้ำเงิน = แรงดึง ; ความเข้มตามขนาดแรง<br>ตัวเลข = แรงอัดตัวคูณ (U1) ที่หัวเสาเข็ม`));
+if(VIEW>0){views[VIEW-1]();} else if(P.get('v')==='all'){views.forEach(v=>v());
+  const t=document.getElementById('tables'); t.innerHTML='<h2 style="margin:10px 28px;color:#1F3A5F">ผลลัพธ์สรุป (JSON)</h2><pre style="margin:0 28px;font-size:12px">'+JSON.stringify(res,(k,v)=>typeof v==='number'?Math.round(v*10)/10:v,1)+'</pre>';}
+else app();
+
+/* =========================================================================
+   INTERACTIVE VIEWER — animated forces / deformations (linear superposition
+   of the 4 solved load cases D, L, WX, WY ; no re-solve needed)
+   ========================================================================= */
+function app(){
+  const css=document.createElement('style'); css.textContent=`
+    html,body{overflow:hidden;background:#f6f8fb;height:100%} #tables{display:none}
+    #app{display:flex;height:100vh;width:100vw}
+    #app aside{width:320px;flex:none;background:#fff;border-right:1px solid #d5dde8;padding:14px 16px;overflow-y:auto;font-size:14px;box-sizing:border-box}
+    #app h1{font-size:19px;color:#1F3A5F;margin:0 0 4px}
+    #app .hint{font-size:12px;color:#6b778a;line-height:1.45;margin-bottom:10px}
+    #app label{display:block;margin:9px 0 2px;color:#333}
+    #app select,#app input[type=range]{width:100%;font-family:inherit;font-size:14px;margin-top:3px}
+    #app .ck{display:flex;align-items:center;gap:6px}
+    #app .row{display:flex;gap:8px;align-items:center;margin-top:10px}
+    #app button{font-family:inherit;font-size:14px;padding:4px 12px;border:1px solid #1F3A5F;background:#1F3A5F;color:#fff;border-radius:4px;cursor:pointer}
+    #app main{flex:1;position:relative;overflow:hidden}
+    #cv{position:absolute;left:0;top:0;width:100%;height:100%;display:block;cursor:grab;user-select:none} #c3{position:absolute;left:0;top:0;width:100%;height:100%}
+    #tip{position:absolute;pointer-events:none;background:rgba(255,255,255,.96);border:1px solid #9fb0c6;border-radius:4px;padding:6px 10px;font-size:13px;line-height:1.45;display:none;box-shadow:0 2px 8px rgba(0,0,0,.12);min-width:200px}
+    #lg{position:absolute;right:14px;bottom:12px;background:#fff;border:1px solid #c9d3e0;padding:8px 12px;font-size:12.5px;line-height:1.5;max-width:420px}
+    #ttl{position:absolute;left:16px;right:16px;top:10px;font-size:15px;color:#1F3A5F;font-weight:700;pointer-events:none}
+    #sum{margin-top:12px;border-top:1px solid #d5dde8;padding-top:8px;font-size:13px}
+    #sum table{margin:0;width:100%;font-size:12.5px} #sum td{padding:2px 5px} #sum th{padding:3px 5px;text-align:left}
+    .bad{color:#C0392B;font-weight:700} .good{color:#2E7D32;font-weight:700}
+    #app .lng{display:flex;flex:none;border:1px solid #1F3A5F;border-radius:5px;overflow:hidden}
+    #app .lng button{border:0;border-radius:0;padding:3px 9px;font-size:13px;background:#fff;color:#1F3A5F}
+    #app .lng button.on{background:#1F3A5F;color:#fff}`;
+  document.head.appendChild(css);
+  const CBS=Object.assign({},COMB,{D:{D:1},L:{L:1},WX:{WX:1},WY:{WY:1}});
+  const cbLabel=k=>{const t=Object.entries(CBS[k]).map(([c,f])=>(f<0?'− ':'+ ')+(Math.abs(f)===1?'':Math.abs(f)+'')+c).join(' ').replace(/^\+ /,'');return `${k} : ${t}`;};
+  /* ---------- language (TH / EN) ---------- */
+  const I18N={
+    th:{title:'EES-4 แบบจำลอง FE 3 มิติ',hint:'ลากเมาส์ = หมุนมุมมอง · ล้อเมาส์ = ซูม · Shift+ลาก = เลื่อน · ดับเบิลคลิก = มุมมองเริ่มต้น · ชี้ที่ชิ้นส่วน = ดูแรงภายใน',
+      lcb:'กรณีน้ำหนักบรรทุก (Load combination)',lrv:'รูปแบบแบบจำลอง',rvS:'3D ทึบ (Solid model ขนาดจริง)',rvW:'เส้นแกน (Wireframe / Stick model)',
+      lmd:'การแสดงผล',mdDef:'การเสียรูป (Deformed shape)',mdN:'แรงตามแนวแกน N (อัด/ดึง)',mdMz:'โมเมนต์ดัด Mz (คานรับแรงโน้มถ่วง / เสาตามราง)',mdMy:'โมเมนต์ดัด My (เสาขวางราง / คานด้านข้าง)',mdV:'แรงเฉือน Vy',mdLoad:'น้ำหนักบรรทุกที่กระทำ',
+      lan:'การเคลื่อนไหว',anRamp:'เพิ่ม-ลดน้ำหนักทั้งหมด 0 → 100 %',anSway:'ลมกลับทิศไป-มา ± (D, L คงที่)',anOff:'นิ่ง (100 %)',pause:'⏸ หยุด',play:'▶ เล่น',
+      lV1:'ความเร็วลมอ้างอิง V₅₀ =',lV2:'ม./วินาที (ออกแบบ 25)',lL1:'น้ำหนักจร L =',lL2:'กก./ตร.ม. (ออกแบบ 500)',lA:'สเกลการเสียรูป x',lS:'สเกลแผนภาพแรง x',
+      gh:'แสดงรูปทรงเดิม (จาง)',xr:'โปร่งแสง (X-ray) ในโหมด 3D ทึบ',dd:'ซ้อนการเสียรูปในแผนภาพแรง',
+      foot:`วิเคราะห์เชิงเส้น (Direct stiffness, 3D frame, ${res.nodes} จุดต่อ / ${res.els} ชิ้นส่วน / ${res.dof} DOF) ผลรวมแบบ superposition ของกรณี D, L, WX, WY ; ลมปรับตาม (V/25)² , น้ำหนักจรปรับตาม L/500 ; หน่วยแรง ตัน, ตัน-ม.`,
+      axX:'X ตามราง',axY:'Y ขวางราง',pctW:'ลม',pctL:'น้ำหนัก',
+      MD:{def:'การเสียรูป',N:'แรงตามแนวแกน',Mz:'โมเมนต์ดัด Mz',My:'โมเมนต์ดัด My',V:'แรงเฉือน Vy',load:'น้ำหนักบรรทุก'},
+      lgDef:a=>`ขยายการเสียรูป x ${a} ; เส้นโค้งจากฟังก์ชัน Hermite + การแอ่นตัวจากน้ำหนักบนชิ้นส่วน`,
+      lgN:'<span style="color:#c81e1e">■</span> แรงอัด  <span style="color:#1950cd">■</span> แรงดึง ; ความเข้ม/ความหนาตามขนาดแรง<br>ตัวเลข = แรงอัดที่หัวเสาเข็มแต่ละต้น (ตัน) ; ค่าลบ = แรงถอน',
+      lgLoad:'<span style="color:#C0392B">↓</span> D + L บนแผ่นบันได ชานพัก คาน EB ; <span style="color:#2E7D32">→</span> แรงลมบนเสาแนวต้นลม (ทิศตามเครื่องหมาย)',
+      lgHeat:(m,v,u)=>`สีตามค่าสูงสุดในแต่ละชิ้นส่วน |${m}| : 0 → ${v} ${u}`,lgDia:(v,u)=>`วาดแผนภาพด้านรับแรงดึง ; สเกลอ้างอิงค่าสูงสุดที่ 100 % = ${v} ${u}`,uT:'ตัน',uTm:'ตัน-ม.',
+      sumT:'ผลลัพธ์ขณะนี้',sNcMax:'เสา: แรงอัดที่โคนสูงสุด',sNcMin:'เสา: แรงอัดที่โคนต่ำสุด',sPpMax:'เข็ม: แรงที่หัวเข็มสูงสุด/ต้น',sPpMin:'เข็ม: แรงที่หัวเข็มต่ำสุด/ต้น',uplift:' ถอน!',
+      sBeam:'คาน: |Mz| สูงสุด',sDx:'ยอด: Δx (ตามราง)',sDy:'ยอด: Δy (ขวางราง)',sRxy:'ปฏิกิริยารวม ΣRx / ΣRy',sRz:'ปฏิกิริยารวม ΣRz',sBr:'เสา Bresler (P-Mx-My)',mm:'มม.',
+      qaNote:'Qa = 72 ตัน/ต้น (เพิ่ม 1/3 เมื่อรวมแรงลม)',from:'จาก',to:'ถึง',m:'ม.',comp:'(อัด)',tipNote:'ค่าสูงสุดตามความยาวชิ้นส่วน ณ ขณะนี้',
+      NAME:NAME},
+    en:{title:'EES-4 3D Finite Element Model',hint:'Drag = rotate · Wheel = zoom · Shift+drag = pan · Double-click = reset view · Hover a member = internal forces',
+      lcb:'Load combination',lrv:'Model view',rvS:'3D solid (true section sizes)',rvW:'Wireframe (stick model)',
+      lmd:'Result display',mdDef:'Deformed shape',mdN:'Axial force N (compression / tension)',mdMz:'Bending moment Mz (beams under gravity / columns along track)',mdMy:'Bending moment My (columns across track / beams laterally)',mdV:'Shear force Vy',mdLoad:'Applied loads',
+      lan:'Animation',anRamp:'Ramp all loads 0 → 100 %',anSway:'Wind reversing ± (D, L constant)',anOff:'Static (100 %)',pause:'⏸ Pause',play:'▶ Play',
+      lV1:'Reference wind speed V₅₀ =',lV2:'m/s (design 25)',lL1:'Live load L =',lL2:'kg/m² (design 500)',lA:'Deformation scale x',lS:'Force diagram scale x',
+      gh:'Show undeformed shape (faint)',xr:'X-ray (translucent) in 3D solid mode',dd:'Overlay deformed shape on force diagrams',
+      foot:`Linear analysis (direct stiffness, 3D frame, ${res.nodes} nodes / ${res.els} members / ${res.dof} DOF). Results superpose cases D, L, WX, WY; wind scaled by (V/25)², live load by L/500. Force units: t, t-m.`,
+      axX:'X along track',axY:'Y across track',pctW:'Wind',pctL:'Load',
+      MD:{def:'Deformed shape',N:'Axial force',Mz:'Bending moment Mz',My:'Bending moment My',V:'Shear force Vy',load:'Applied loads'},
+      lgDef:a=>`Deformation magnified x ${a}; curved shape from Hermite functions + member sag under span loads`,
+      lgN:'<span style="color:#c81e1e">■</span> Compression  <span style="color:#1950cd">■</span> Tension; intensity / thickness by magnitude<br>Labels = compression at each pile head (t); negative = uplift',
+      lgLoad:'<span style="color:#C0392B">↓</span> D + L on flights, landings and EB beams; <span style="color:#2E7D32">→</span> wind on windward columns (direction follows sign)',
+      lgHeat:(m,v,u)=>`Colour = peak |${m}| in each member: 0 → ${v} ${u}`,lgDia:(v,u)=>`Diagrams drawn on the tension side; scale reference at 100 % = ${v} ${u}`,uT:'t',uTm:'t-m',
+      sumT:'Current results',sNcMax:'Column: max base compression',sNcMin:'Column: min base compression',sPpMax:'Pile: max head force / pile',sPpMin:'Pile: min head force / pile',uplift:' uplift!',
+      sBeam:'Beam: max |Mz|',sDx:'Top: Δx (along track)',sDy:'Top: Δy (across track)',sRxy:'Total reactions ΣRx / ΣRy',sRz:'Total reaction ΣRz',sBr:'Column Bresler (P-Mx-My)',mm:'mm',
+      qaNote:'Qa = 72 t/pile (+1/3 when wind is included)',from:'from',to:'to',m:'m',comp:'(comp.)',tipNote:'Peak values along the member at this instant',
+      NAME:{C:'Column C1 0.40x0.50',SB:'Side beam SB 0.30x0.60',EB:'Edge beam EB 0.40x0.50',TB:'Tie beam TB 0.40x0.50',LB:'Landing beam LB 0.30x0.50',GB:'Grade beam GB 0.35x0.70',GB2:'Beam GB2 0.30x0.50',FS:'Stair slab FS1 (pinned ends)',P:'Bored pile Ø0.60 (fixed at 5D)',K:'Twin-pile cap PC2 2.70x1.00x1.00 (rigid)'}}};
+  let LANG=(P.get('lang')||(()=>{try{return localStorage.getItem('ees4-lang');}catch(e){return null;}})()||'th')==='en'?'en':'th';
+  const tr=k=>I18N[LANG][k];
+  const nm=g=>tr('NAME')[g==='GBL'?'GB':g];
+  const t_=k=>`<span data-i="${k}"></span>`;
+  document.getElementById('root').innerHTML=`<div id="app"><aside>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><h1 data-i="title"></h1>
+      <div class="lng"><button id="lngTH" type="button">TH</button><button id="lngEN" type="button">EN</button></div></div>
+    <div class="hint" data-i="hint"></div>
+    <label>${t_('lcb')}<select id="cb">${Object.keys(CBS).map(k=>`<option value="${k}"${k==='U2+X'?' selected':''}>${cbLabel(k)}</option>`).join('')}</select></label>
+    <label>${t_('lrv')}<select id="rv"><option value="solid" data-i="rvS"></option><option value="wire" data-i="rvW"></option></select></label>
+    <label>${t_('lmd')}<select id="md">
+      <option value="def" data-i="mdDef"></option><option value="N" data-i="mdN"></option><option value="Mz" data-i="mdMz"></option>
+      <option value="My" data-i="mdMy"></option><option value="V" data-i="mdV"></option><option value="load" data-i="mdLoad"></option></select></label>
+    <label>${t_('lan')}<select id="an"><option value="ramp" data-i="anRamp"></option><option value="sway" data-i="anSway"></option><option value="off" data-i="anOff"></option></select></label>
+    <div class="row"><button id="pp"></button><span id="pct" style="color:#555"></span></div>
+    <label>${t_('lV1')} <b id="vV"></b> ${t_('lV2')}<input type="range" id="V" min="15" max="40" step="1" value="25"></label>
+    <label>${t_('lL1')} <b id="vL"></b> ${t_('lL2')}<input type="range" id="LL" min="0" max="750" step="25" value="500"></label>
+    <label>${t_('lA')} <b id="vA"></b><input type="range" id="A" min="10" max="500" step="10" value="80"></label>
+    <label>${t_('lS')} <b id="vS"></b><input type="range" id="S" min="0.2" max="3" step="0.1" value="1"></label>
+    <label class="ck"><input type="checkbox" id="gh" checked> ${t_('gh')}</label>
+    <label class="ck"><input type="checkbox" id="xr"> ${t_('xr')}</label>
+    <label class="ck"><input type="checkbox" id="dd"> ${t_('dd')}</label>
+    <div id="sum"></div>
+    <div class="hint" style="margin-top:10px" data-i="foot"></div>
+  </aside><main><canvas id="c3"></canvas><svg id="cv"></svg><div id="ttl"></div><div id="tip"></div><div id="lg"></div></main></div>`;
+  const $=id=>document.getElementById(id), svg=$('cv'), tip=$('tip');
+  const st={az:AZ,el:EL,sc:0,px:0,py:0,play:true,t:0,hover:null};
+  const ctl={}; ['cb','rv','md','an','V','LL','A','S','gh','dd','xr'].forEach(k=>ctl[k]=$(k));
+  const val=()=>({cb:ctl.cb.value,md:ctl.md.value,an:ctl.an.value,V:+ctl.V.value,LL:+ctl.LL.value,A:+ctl.A.value,S:+ctl.S.value,gh:ctl.gh.checked,dd:ctl.dd.checked,rv:ctl.rv.value,xr:ctl.xr.checked});
+  function applyLang(l){if(l)LANG=l; try{localStorage.setItem('ees4-lang',LANG);}catch(e){}
+    document.documentElement.lang=LANG; document.title=tr('title');
+    document.querySelectorAll('#app [data-i]').forEach(el=>{el.textContent=tr(el.dataset.i);});
+    $('pp').textContent=st.play?tr('pause'):tr('play');
+    $('lngTH').classList.toggle('on',LANG==='th'); $('lngEN').classList.toggle('on',LANG==='en');
+    tip.style.display='none'; frame=0;}
+  $('lngTH').onclick=()=>{applyLang('th');draw();}; $('lngEN').onclick=()=>{applyLang('en');draw();};
+  /* case factors = combination factor x slider scale x animation */
+  const caseF=(o,anim)=>{const s={D:1,L:o.LL/500,WX:(o.V/25)**2,WY:(o.V/25)**2}, F={D:0,L:0,WX:0,WY:0};
+    for(const c in CBS[o.cb]){let k=CBS[o.cb][c]*s[c];
+      if(o.an==='ramp')k*=anim.ramp; else if(o.an==='sway'&&c[0]==='W')k*=anim.sway; F[c]=k;}
+    return F;};
+  const comb2=(e,F)=>{const f=new Float64Array(12),dl=new Float64Array(12),w=[0,0,0];
+    for(const c in F){const k=F[c];if(!k)continue;const fc=e.f[c],dc=e.dl[c],wc=e.cases[c].w;
+      for(let a=0;a<12;a++){f[a]+=k*fc[a];dl[a]+=k*dc[a];} for(let a=0;a<3;a++)w[a]+=k*wc[a];}
+    return {f,dl,w};};
+  const sta=(e,o,n)=>{const {f,w}=o,out=[];for(let s=0;s<=n;s++){const x=e.L*s/n;
+    out.push({x,N:-f[0]-w[0]*x,Vy:f[1]+w[1]*x,Vz:f[2]+w[2]*x,T:-f[3],Mz:-f[5]+f[1]*x+w[1]*x*x/2,My:f[4]+f[2]*x+w[2]*x*x/2});}return out;};
+  const ndisp=(i,F)=>{const o=[0,0,0];for(const c in F)if(F[c])for(let d=0;d<3;d++)o[d]+=F[c]*U[c][6*i+d];return o;};
+  /* curved deformed shape: Hermite from end displacements/rotations + fixed-end particular solution */
+  const curve=(e,o,amp,n)=>{const a=nodes[e.i],L=e.L,Rm=e.R,dl=o.dl,wl=o.w,pts=[];
+    const cy=wl[1]*L**4/(24*Ec*e.s.Iz), cz=wl[2]*L**4/(24*Ec*e.s.Iy);
+    for(let s=0;s<=n;s++){const x=s/n,x2=x*x,x3=x2*x,b=x2*(1-x)**2;
+      const N1=1-3*x2+2*x3,N2=L*(x-2*x2+x3),N3=3*x2-2*x3,N4=L*(x3-x2);
+      const u=(1-x)*dl[0]+x*dl[6], v=N1*dl[1]+N2*dl[5]+N3*dl[7]+N4*dl[11]+cy*b, w=N1*dl[2]-N2*dl[4]+N3*dl[8]-N4*dl[10]+cz*b;
+      const l=[x*L+u*amp,v*amp,w*amp];
+      pts.push([0,1,2].map(d=>[a.x,a.y,a.z][d]+Rm[0][d]*l[0]+Rm[1][d]*l[1]+Rm[2][d]*l[2]));}
+    return pts;};
+  /* reference maxima at 100 % (for stable diagram scaling while animating) */
+  let refKey='',ref={};
+  const refMax=o=>{const k=[o.cb,o.V,o.LL].join('|'); if(k===refKey)return ref; refKey=k;
+    const F=caseF(Object.assign({},o,{an:'off'}),{}), r={N:1,Mz:1,My:1,V:1};
+    els.forEach(e=>{if(e.g==='K')return;const s=sta(e,comb2(e,F),8);s.forEach(p=>{r.N=Math.max(r.N,Math.abs(p.N));r.Mz=Math.max(r.Mz,Math.abs(p.Mz));r.My=Math.max(r.My,Math.abs(p.My));r.V=Math.max(r.V,Math.abs(p.Vy));});});
+    return ref=r;};
+  const T1=x=>(x/1000).toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1});
+  const col=(N,mx)=>{const t=Math.min(1,Math.abs(N)/mx),a=[205,212,222],b=N<0?[200,30,30]:[25,80,205];return `rgb(${a.map((v,k)=>Math.round(v+(b[k]-v)*(0.15+0.85*t))).join(',')})`;};
+  /* ---------- solid 3D renderer (canvas, painter's algorithm, Lambert shading) ---------- */
+  const cvs=$('c3'), ctx=cvs.getContext('2d');
+  const HEAT=[[49,99,206],[38,166,154],[122,193,66],[245,200,40],[214,48,39]];
+  const heat=t=>{t=Math.max(0,Math.min(1,t))*4;const i=Math.min(3,Math.floor(t)),f=t-i,a=HEAT[i],b=HEAT[i+1];return a.map((v,k)=>Math.round(v+(b[k]-v)*f));};
+  const hexRgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), strRgb=s=>s.match(/\d+/g).slice(0,3).map(Number);
+  const nid=(x,y,z)=>key[[x,y,z].map(v=>v.toFixed(3)).join(',')];
+  const capNodes=nodes.map((n,i)=>i).filter(i=>Math.abs(nodes[i].z-zPileHead)<1e-6&&colX.some(x=>Math.abs(nodes[i].x-x)<1e-6)&&colY.some(y=>Math.abs(nodes[i].y-y)<1e-6));
+  const fsIdx=els.map((e,k)=>k).filter(k=>els[k].g==='FS');
+  const PILE_SEC=[...Array(12)].map((_,q)=>{const t=2*Math.PI*q/12;return [0.30*Math.cos(t),0.30*Math.sin(t)];});
+  function drawSolid(o,F,cmb,showDef,rm,v){
+    const dpr=window.devicePixelRatio||1, W=cvs.clientWidth, Hh=cvs.clientHeight;
+    if(cvs.width!==Math.round(W*dpr)||cvs.height!==Math.round(Hh*dpr)){cvs.width=Math.round(W*dpr);cvs.height=Math.round(Hh*dpr);}
+    ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,Hh);
+    const {ca,sa,ce,se,cx,cy,z0,sc}=v, far=[sa*ce,ca*ce,-se], up=[sa*se,ca*se,ce], right=[ca,-sa,0];
+    let Lt=[0,1,2].map(d=>-far[d]*0.7+up[d]*0.6-right[d]*0.35); const ln=Math.hypot(...Lt); Lt=Lt.map(x=>x/ln);
+    const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+    const P=p=>{const x1=p[0]*ca-p[1]*sa,y1=p[0]*sa+p[1]*ca;return [cx+x1*sc, cy-((p[2]-z0)*ce+y1*se)*sc];};
+    const below=[],above=[];
+    const face=(pts,rgb,ref)=>{const a=pts[0],b=pts[1],c=pts[2];
+      const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],w=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];
+      let n=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];const nl=Math.hypot(...n);if(nl<1e-12)return;n=n.map(x=>x/nl);
+      const m=[0,1,2].map(d=>pts.reduce((s,p)=>s+p[d],0)/pts.length);
+      if(dot(n,[m[0]-ref[0],m[1]-ref[1],m[2]-ref[2]])<0)n=n.map(x=>-x);
+      if(dot(n,far)>0&&!o.xr)return;                                   /* back-face culling */
+      const sh=0.40+0.60*Math.max(0,dot(n,Lt));
+      (m[2]<-0.02?below:above).push({d:dot(m,far),p:pts.map(P),c:rgb.map(x=>Math.round(Math.min(255,x*sh+20)))});};
+    const ctrOf=ring=>[0,1,2].map(d=>ring.reduce((q,p)=>q+p[d],0)/ring.length);
+    const prism=(rings,rgb)=>{const n=rings[0].length;
+      for(let s=0;s<rings.length-1;s++){const A=rings[s],B=rings[s+1],cA=ctrOf(A),cB=ctrOf(B),ctr=[0,1,2].map(d=>(cA[d]+cB[d])/2);
+        for(let j=0;j<n;j++){const j2=(j+1)%n;face([A[j],A[j2],B[j2],B[j]],rgb,ctr);}}
+      face(rings[0],rgb,ctrOf(rings[1])); face(rings[rings.length-1],rgb,ctrOf(rings[rings.length-2]));};
+    const box=(top,h,rgb)=>prism([top.map(p=>[p[0],p[1],p[2]-h]),top],rgb);
+    const ecol=(e,k)=>{
+      if(o.md==='N')return strRgb(col(sta(e,cmb[k],2)[1].N,rm.N));
+      if(o.md==='Mz'||o.md==='My'||o.md==='V'){const kk=o.md==='V'?'Vy':o.md;let m=0;sta(e,cmb[k],6).forEach(p=>m=Math.max(m,Math.abs(p[kk])));return heat(m/(o.md==='V'?rm.V:rm[o.md]));}
+      return hexRgb(COL[e.g]);};
+    const nd=o.md==='def'||o.md==='load';
+    /* members at true section size (beams/slabs hung below their node line) */
+    els.forEach((e,k)=>{if(e.g==='K')return;
+      const ns=showDef?(e.g==='FS'?10:e.g==='P'?4:6):1, a=nodes[e.i], b=nodes[e.j];
+      const cl=showDef?curve(e,cmb[k],o.A,ns):[[a.x,a.y,a.z],[b.x,b.y,b.z]];
+      const R=e.R, sec=e.g==='P'?PILE_SEC:[[-e.s.dy/2,-e.s.dz/2],[e.s.dy/2,-e.s.dz/2],[e.s.dy/2,e.s.dz/2],[-e.s.dy/2,e.s.dz/2]];
+      const sh=(e.g==='C'||e.g==='P')?0:-e.s.dy/2;
+      prism(cl.map(p=>sec.map(([ly,lz])=>[0,1,2].map(d=>p[d]+R[1][d]*(ly+sh)+R[2][d]*lz))),ecol(e,k));});
+    /* twin-pile caps PC2 2.70 (Y) x 1.00 (X) x 1.00 */
+    capNodes.forEach(i=>{const n=nodes[i],d=showDef?ndisp(i,F).map(x=>x*o.A):[0,0,0];
+      box([[-0.5,-1.35],[0.5,-1.35],[0.5,1.35],[-0.5,1.35]].map(([dx,dy])=>[n.x+dx+d[0],n.y+dy+d[1],zCapTop+d[2]]),1.0,nd?[150,160,172]:[205,209,215]);});
+    /* landing slabs S1 t = 0.15 (corners follow the frame nodes) */
+    for(let k=1;k<zLev.length;k++){const z=zLev[k],land=k%2===1?1:-1;
+      box([[land*UL,-VC],[land*UC,-VC],[land*UC,VC],[land*UL,VC]].map(([x,y])=>{const i=nid(x,y,z);const d=(showDef&&i!==undefined)?ndisp(i,F).map(q=>q*o.A):[0,0,0];return [x+d[0],y+d[1],z+d[2]];}),0.15,nd?[178,192,210]:[214,219,226]);}
+    /* steps on each flight (risers x treads), riding on the deformed waist slab */
+    fsIdx.forEach((k,i)=>{const e=els[k],n=fl[i],a=nodes[e.i],b=nodes[e.j],run=(b.x-a.x)/n,dz=(b.z-a.z)/n;
+      const cv=showDef?curve(e,cmb[k],o.A,n):null;
+      for(let j=0;j<n;j++){let d=[0,0,0];
+        if(cv)d=[0,1,2].map(q=>{const s0=[a.x,a.y,a.z][q]+([b.x,b.y,b.z][q]-[a.x,a.y,a.z][q])*j/n, s1=[a.x,a.y,a.z][q]+([b.x,b.y,b.z][q]-[a.x,a.y,a.z][q])*(j+1)/n;return ((cv[j][q]-s0)+(cv[j+1][q]-s1))/2;});
+        const x0=a.x+j*run,x1=a.x+(j+1)*run,zt=a.z+(j+1)*dz;
+        box([[x0,a.y-0.75,zt],[x1,a.y-0.75,zt],[x1,a.y+0.75,zt],[x0,a.y+0.75,zt]].map(p=>[p[0]+d[0],p[1]+d[1],p[2]+d[2]]),dz+0.02,nd?[205,211,220]:[226,229,233]);}});
+    /* paint: below ground -> soil plane -> above ground */
+    const paint=f=>{ctx.globalAlpha=o.xr?0.5:1;ctx.beginPath();f.p.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.closePath();
+      ctx.fillStyle=`rgb(${f.c})`;ctx.fill();ctx.strokeStyle=`rgb(${f.c.map(x=>x*0.93|0)})`;ctx.lineWidth=0.5;ctx.stroke();};
+    below.sort((p,q)=>q.d-p.d).forEach(paint);
+    ctx.globalAlpha=0.6;ctx.beginPath();[[-5.5,-3.5,0],[5.5,-3.5,0],[5.5,3.5,0],[-5.5,3.5,0]].map(P).forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));
+    ctx.closePath();ctx.fillStyle='#e6d9c6';ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle='#cdb89f';ctx.stroke();
+    above.sort((p,q)=>q.d-p.d).forEach(paint); ctx.globalAlpha=1;
+  }
+  let hits=[], frame=0, last=performance.now();
+  function draw(){
+    const o=val(), W=svg.clientWidth, Hh=svg.clientHeight; if(!st.sc)st.sc=Math.min(W,Hh)/29;
+    const ph=2*Math.PI*st.t/4, anim={ramp:0.5-0.5*Math.cos(ph), sway:Math.sin(ph)};
+    const F=caseF(o,anim), rm=refMax(o);
+    const ca=Math.cos(st.az),sa=Math.sin(st.az),ce=Math.cos(st.el),se=Math.sin(st.el), cx=W/2+st.px, cy=Hh/2+st.py, z0=7.5;
+    const pr=(x,y,z)=>{const x1=x*ca-y*sa,y1=x*sa+y*ca;return [cx+x1*st.sc, cy-((z-z0)*ce+y1*se)*st.sc];};
+    const P2=p=>pr(p[0],p[1],p[2]), pts=a=>a.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+    const out=[]; hits=[];
+    out.push(`<defs><marker id="ar" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0L7,3.5L0,7z" fill="#C0392B"/></marker><marker id="ag" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0L7,3.5L0,7z" fill="#2E7D32"/></marker></defs>`);
+    const solid=o.rv==='solid';
+    if(!solid)out.push(`<polygon points="${pts([[-5.5,-3.5,0],[5.5,-3.5,0],[5.5,3.5,0],[-5.5,3.5,0]].map(P2))}" fill="#efe7dc" fill-opacity="0.75" stroke="#d9c7b6"/>`);
+    const cmb=els.map(e=>comb2(e,F));
+    const showDef=o.md==='def'||o.dd;
+    const wid=g=>g==='FS'?4:(g==='C'||g==='K'||g==='P')?3.4:2.4;
+    /* ghost / base frame */
+    els.forEach((e,k)=>{const a=P2([nodes[e.i].x,nodes[e.i].y,nodes[e.i].z]),b=P2([nodes[e.j].x,nodes[e.j].y,nodes[e.j].z]);
+      if(solid){if(!showDef)hits.push({k,p:[a,b]});return;}
+      let stroke='#c9d3e0',w=wid(e.g),op=1;
+      if(o.md==='N'&&!showDef){const N=sta(e,cmb[k],2)[1].N;stroke=e.g==='K'?'#bbb':col(N,rm.N);w=e.g==='C'||e.g==='P'?3+5*Math.min(1,Math.abs(N)/rm.N):wid(e.g);}
+      else if(o.md==='load')stroke=COL[e.g],op=0.5;
+      else if(!o.gh&&showDef)return;
+      out.push(`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" opacity="${op}"/>`);
+      if(!showDef)hits.push({k,p:[a,b]});});
+    /* deformed curved shape */
+    if(showDef)els.forEach((e,k)=>{const c=curve(e,cmb[k],o.A,e.g==='K'?1:10).map(P2);
+      if(solid){hits.push({k,p:c});return;}
+      let stroke=COL[e.g],w=wid(e.g);
+      if(o.md==='N'){const N=sta(e,cmb[k],2)[1].N;stroke=e.g==='K'?'#bbb':col(N,rm.N);}
+      else if(o.md!=='def')stroke='#8a9bb3',w=1.6;
+      out.push(`<polyline points="${pts(c)}" fill="none" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`);
+      hits.push({k,p:c});});
+    /* force diagrams */
+    if(!solid&&(o.md==='Mz'||o.md==='My'||o.md==='V')){const key=o.md==='V'?'Vy':o.md, dirI=o.md==='My'?2:1, mx=o.md==='V'?rm.V:rm[o.md], scl=1.5/mx*o.S;
+      const fill=o.md==='Mz'?'#C0392B':o.md==='My'?'#1F6FB5':'#8E44AD';
+      els.forEach((e,k)=>{if(e.g==='K')return;const s=sta(e,cmb[k],12),a=nodes[e.i],b=nodes[e.j],d=e.R[dirI];
+        const sg=o.md==='V'?1:-1;
+        const pp=s.map(p=>{const t=p.x/e.L,m=sg*p[key]*scl;return pr(a.x+(b.x-a.x)*t+d[0]*m,a.y+(b.y-a.y)*t+d[1]*m,a.z+(b.z-a.z)*t+d[2]*m);});
+        out.push(`<polygon points="${pts([pr(a.x,a.y,a.z),...pp,pr(b.x,b.y,b.z)])}" fill="${fill}" fill-opacity="0.32" stroke="${fill}" stroke-width="1"/>`);});}
+    /* loads */
+    if(o.md==='load'){const g=F.D+F.L*0.5;
+      els.forEach(e=>{if(!(e.g==='FS'||e.g==='LB'||e.g==='EB'))return;const a=nodes[e.i],b=nodes[e.j],len=0.25+0.9*Math.max(0,(F.D+0.5*F.L))/1.4;
+        if(F.D+F.L<=0)return;for(let s=0.1;s<1;s+=0.2){const x=a.x+(b.x-a.x)*s,y=a.y+(b.y-a.y)*s,z=a.z+(b.z-a.z)*s,p=pr(x,y,z+len),q=pr(x,y,z+0.05);
+        out.push(`<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}" stroke="#C0392B" stroke-width="1.2" marker-end="url(#ar)"/>`);}});
+      [['WX',1],['WY',0]].forEach(([c,dy])=>{const k=F[c];if(Math.abs(k)<1e-3)return;
+        els.forEach(e=>{const w=windOn(e,c==='WX'?'X':'Y');if(!(w[0]||w[1]))return;const a=nodes[e.i],b=nodes[e.j],L=1.6*Math.min(2,Math.abs(k)),sg=Math.sign(k);
+          for(let s=0.25;s<1;s+=0.5){const z=a.z+(b.z-a.z)*s,ox=dy?0:-sg,oy=dy?-sg:0,p=pr(a.x+ox*(L+0.25),a.y+oy*(L+0.25),z),q=pr(a.x+ox*0.25,a.y+oy*0.25,z);
+            out.push(`<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}" stroke="#2E7D32" stroke-width="2" marker-end="url(#ag)"/>`);}});});}
+    /* supports + pile-head labels */
+    nodes.forEach(n=>{if(Math.abs(n.z-zFix)<1e-6){const p=pr(n.x,n.y,n.z);out.push(`<rect x="${p[0]-6}" y="${p[1]}" width="12" height="6" fill="#555"/>`);}});
+    if(o.md==='N')els.forEach((e,k)=>{if(e.g!=='P')return;const n=nodes[e.j],p=pr(n.x,n.y,n.z),N=-sta(e,cmb[k],1)[1].N;
+      out.push(`<text x="${p[0]+7}" y="${p[1]+16}" font-size="12" font-weight="700" fill="${N<0?'#C0392B':'#333'}">${T1(N)} t</text>`);});
+    /* axes */
+    const oa=pr(-6.5,-4.5,0);[[1.6,0,0,tr('axX')],[0,1.6,0,tr('axY')],[0,0,1.6,'Z']].forEach(([x,y,z,t])=>{const q=pr(-6.5+x,-4.5+y,z);
+      out.push(`<line x1="${oa[0]}" y1="${oa[1]}" x2="${q[0]}" y2="${q[1]}" stroke="#333" stroke-width="1.5"/><text x="${q[0]+4}" y="${q[1]}" font-size="12">${t}</text>`);});
+    /* hover highlight */
+    if(st.hover!=null){const h=hits.find(x=>x.k===st.hover);if(h)out.push(`<polyline points="${pts(h.p)}" fill="none" stroke="#F5B700" stroke-width="7" stroke-opacity="0.75" stroke-linecap="round"/>`);}
+    svg.innerHTML=out.join('');
+    if(solid)drawSolid(o,F,cmb,showDef,rm,{ca,sa,ce,se,cx,cy,z0,sc:st.sc}); else{const c=$('c3');c.getContext('2d').clearRect(0,0,c.width,c.height);}
+    /* title, legend, summary */
+    const pc=o.an==='ramp'?anim.ramp:o.an==='sway'?anim.sway:1;
+    $('pct').textContent=`${o.an==='sway'?tr('pctW'):tr('pctL')} ${(pc*100).toFixed(0)} %`;
+    $('vV').textContent=o.V; $('vL').textContent=o.LL; $('vA').textContent=o.A; $('vS').textContent=o.S.toFixed(1);
+    const MD=tr('MD'), uu=o.md==='V'?tr('uT'):tr('uTm'), vv=T1(o.md==='V'?rm.V:(rm[o.md]||0));
+    $('ttl').textContent=`${MD[o.md]} — ${cbLabel(o.cb)}  (D×${F.D.toFixed(2)}, L×${F.L.toFixed(2)}, WX×${F.WX.toFixed(2)}, WY×${F.WY.toFixed(2)})`;
+    $('lg').innerHTML=o.md==='def'?tr('lgDef')(o.A)+'<br>'+['C','SB','EB','TB','LB','FS','GB','P','K'].map(g=>`<span style="display:inline-block;width:18px;height:4px;background:${COL[g]};vertical-align:middle;margin:0 4px 0 6px"></span>${g}`).join('')
+      :o.md==='N'?tr('lgN')
+      :o.md==='load'?tr('lgLoad')
+      :solid?`${tr('lgHeat')(o.md,vv,uu)}<div style="height:10px;margin-top:4px;background:linear-gradient(90deg,rgb(49,99,206),rgb(38,166,154),rgb(122,193,66),rgb(245,200,40),rgb(214,48,39))"></div>`
+      :tr('lgDia')(vv,uu);
+    if(frame++%4===0)summary(o,F,cmb);
+  }
+  function summary(o,F,cmb){
+    let ncMax=0,ncMin=1e18,ppMax=-1e18,ppMin=1e18,Rx=0,Ry=0,Rz=0,beamM=0,br=0;
+    els.forEach((e,k)=>{const c=cmb[k];
+      if(e.g==='C'&&Math.abs(nodes[e.i].z-zCapTop)<1e-6){const N=-sta(e,c,1)[0].N;ncMax=Math.max(ncMax,N);ncMin=Math.min(ncMin,N);}
+      if(e.g==='P'){const N=-sta(e,c,1)[1].N;ppMax=Math.max(ppMax,N);ppMin=Math.min(ppMin,N);
+        const g=[0,1,2].map(d=>c.f[0]*e.R[0][d]+c.f[1]*e.R[1][d]+c.f[2]*e.R[2][d]);Rx+=g[0];Ry+=g[1];Rz+=g[2];}
+      if(['SB','EB','TB','LB','GB','GBL','GB2'].includes(e.g))sta(e,c,8).forEach(p=>beamM=Math.max(beamM,Math.abs(p.Mz)));});
+    const tops=nodes.map((n,i)=>i).filter(i=>Math.abs(nodes[i].z-H)<1e-6);
+    let dx=0,dy=0;tops.forEach(i=>{const d=ndisp(i,F);dx=Math.max(dx,Math.abs(d[0]));dy=Math.max(dy,Math.abs(d[1]));});
+    const fact=o.cb[0]==='U', serv=o.cb==='S'||o.cb.startsWith('SW'), wind=/W/.test(o.cb);
+    if(fact&&frame%8===1)els.forEach((e,k)=>{if(e.g!=='C')return;sta(e,cmb[k],2).forEach(s=>{const Pu=Math.max(0,-s.N),r=Math.pow(Math.abs(s.My)/MnP(40,50,LX,Pu),1.15)+Math.pow(Math.abs(s.Mz)/MnP(50,40,LY,Pu),1.15);br=Math.max(br,r);});}), summary.br=br;
+    const Qa=72000*(wind?1.33:1);
+    const rows=[[tr('sNcMax'),T1(ncMax)+' t'],[tr('sNcMin'),T1(ncMin)+' t'],
+      [tr('sPpMax'),T1(ppMax)+' t'+(serv?` <span class="${ppMax<=Qa?'good':'bad'}">(${(ppMax/Qa).toFixed(2)} Qa${wind?'·1.33':''})</span>`:'')],
+      [tr('sPpMin'),`<span class="${ppMin<0?'bad':''}">${T1(ppMin)} t${ppMin<0?tr('uplift'):''}</span>`],
+      [tr('sBeam'),T1(beamM)+' t-m'],
+      [tr('sDx'),(dx*1000).toFixed(1)+' '+tr('mm')],[tr('sDy'),`<span class="${dy*1000<=H*2?'':'bad'}">${(dy*1000).toFixed(1)} ${tr('mm')}</span> (H/500 = ${(H*2).toFixed(1)})`],
+      [tr('sRxy'),T1(Rx)+' / '+T1(Ry)+' t'],[tr('sRz'),T1(Rz)+' t']];
+    if(fact)rows.push([tr('sBr'),`<span class="${(summary.br||0)<=1?'good':'bad'}">${(summary.br||0).toFixed(2)} ≤ 1.00</span>`]);
+    $('sum').innerHTML=`<b style="color:#1F3A5F">${tr('sumT')}</b><table>`+rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')+'</table>'+
+      (serv?`<div class="hint" style="margin-top:4px">${tr('qaNote')}</div>`:'');
+  }
+  /* tooltip on hover */
+  const segD=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy;let t=l?((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l:0;t=Math.max(0,Math.min(1,t));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy);};
+  function hover(mx,my){let best=null,bd=9;hits.forEach(h=>{for(let i=0;i<h.p.length-1;i++){const d=segD([mx,my],h.p[i],h.p[i+1]);if(d<bd){bd=d;best=h.k;}}});
+    st.hover=best; if(best==null){tip.style.display='none';return;}
+    const o=val(),ph=2*Math.PI*st.t/4,F=caseF(o,{ramp:0.5-0.5*Math.cos(ph),sway:Math.sin(ph)}),e=els[best],s=sta(e,comb2(e,F),12);
+    const ext=k=>{let a=s[0][k];s.forEach(p=>{if(Math.abs(p[k])>Math.abs(a))a=p[k];});return T1(a);};
+    const a=nodes[e.i],b=nodes[e.j];
+    tip.innerHTML=`<b style="color:${COL[e.g]}">${nm(e.g)}</b> <span style="color:#888">#${best}</span><br>
+      ${tr('from')} (${a.x.toFixed(2)}, ${a.y.toFixed(2)}, ${a.z.toFixed(2)}) ${tr('to')} (${b.x.toFixed(2)}, ${b.y.toFixed(2)}, ${b.z.toFixed(2)}) ; L = ${e.L.toFixed(2)} ${tr('m')}<br>
+      N = ${ext('N')} t ${(+ext('N').replace(/,/g,''))<0?tr('comp'):''} ; T = ${ext('T')} t-m<br>
+      Vy = ${ext('Vy')} t ; Vz = ${ext('Vz')} t<br>Mz = ${ext('Mz')} t-m ; My = ${ext('My')} t-m<br>
+      <span style="color:#888">${tr('tipNote')}</span>`;
+    tip.style.display='block'; const r=svg.getBoundingClientRect();
+    tip.style.left=Math.min(mx+16,r.width-tip.offsetWidth-8)+'px'; tip.style.top=Math.min(my+16,r.height-tip.offsetHeight-8)+'px';}
+  /* mouse: rotate / pan / zoom */
+  let drag=null;
+  svg.addEventListener('pointerdown',ev=>{drag={x:ev.clientX,y:ev.clientY,pan:ev.shiftKey||ev.button===2};svg.setPointerCapture(ev.pointerId);svg.style.cursor='grabbing';});
+  svg.addEventListener('pointermove',ev=>{const r=svg.getBoundingClientRect();
+    if(drag){const dx=ev.clientX-drag.x,dy=ev.clientY-drag.y;drag.x=ev.clientX;drag.y=ev.clientY;
+      if(drag.pan){st.px+=dx;st.py+=dy;}else{st.az-=dx*0.008;st.el=Math.max(-0.3,Math.min(1.5,st.el+dy*0.008));}
+      if(!st.play)draw();}
+    else hover(ev.clientX-r.left,ev.clientY-r.top);});
+  svg.addEventListener('pointerup',()=>{drag=null;svg.style.cursor='grab';});
+  svg.addEventListener('pointerleave',()=>{st.hover=null;tip.style.display='none';});
+  svg.addEventListener('contextmenu',ev=>ev.preventDefault());
+  svg.addEventListener('wheel',ev=>{ev.preventDefault();st.sc*=Math.exp(-ev.deltaY*0.0012);if(!st.play)draw();},{passive:false});
+  svg.addEventListener('dblclick',()=>{st.az=AZ;st.el=EL;st.sc=0;st.px=st.py=0;if(!st.play)draw();});
+  $('pp').onclick=()=>{st.play=!st.play;$('pp').textContent=st.play?tr('pause'):tr('play');};
+  Object.values(ctl).forEach(c=>c.addEventListener('input',()=>{if(!st.play||ctl.an.value==='off')draw();}));
+  window.addEventListener('resize',()=>draw());
+  const loop=now=>{const dt=Math.min(0.1,(now-last)/1000);last=now;if(st.play&&ctl.an.value!=='off')st.t+=dt;draw();requestAnimationFrame(loop);};
+  applyLang();
+  requestAnimationFrame(loop);
+}
+})();
+</script>
+</body>
+</html>

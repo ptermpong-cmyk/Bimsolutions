@@ -2,7 +2,7 @@
    BiMSolutions v3 theme: "drawing sheet"
    Loaded after the page's own styles and brand-refresh.css. Only restyles;
    markup hooks (login, TH/EN, theme toggle, Supabase) are unchanged.
-   Palette: drawing-ink navy + logo orange. Type: Athiti (Thai) + Barlow Condensed (CAD lettering).
+   Palette: drawing-ink navy + logo orange. Type: Athiti throughout.
    ========================================================================== */
 
 :root, :root[data-theme="dark"] {
@@ -22,7 +22,7 @@
   --shadow-strong: rgba(240,125,26,.32);
   --shadow-soft: rgba(5,12,24,.35);
   --gridline: rgba(255,170,90,.38);
-  --cad: 'Barlow Condensed', 'Athiti', sans-serif;
+  --cad: 'Athiti', 'Inter', sans-serif;
 }
 :root[data-theme="light"] {
   --bg: #f3f6f9;          /* drawing paper */
@@ -112,9 +112,9 @@ html[data-theme="light"] .btn-primary { color: #fff; }
 .hero-grid svg { width: 100%; height: 100%; display: block; }
 .hero-grid .gl { stroke: currentColor; stroke-width: 1; stroke-dasharray: 14 4 2 4; vector-effect: non-scaling-stroke; }
 .hero-grid .bub circle { fill: #0c1828; stroke: #f07d1a; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
-.hero-grid .bub text { fill: #ffcf9f; font: 600 15px 'Barlow Condensed', sans-serif; text-anchor: middle; dominant-baseline: central; }
+.hero-grid .bub text { fill: #ffcf9f; font: 600 15px 'Athiti', sans-serif; text-anchor: middle; dominant-baseline: central; }
 .hero-grid .dim { stroke: rgba(255,207,159,.55); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.hero-grid .dimtxt { fill: rgba(255,207,159,.8); font: 500 13px 'Barlow Condensed', sans-serif; text-anchor: middle; }
+.hero-grid .dimtxt { fill: rgba(255,207,159,.8); font: 500 13px 'Athiti', sans-serif; text-anchor: middle; }
 @media (prefers-reduced-motion: no-preference) {
   .hero-grid .gl { stroke-dashoffset: 400; animation: drawGrid 1.6s .15s ease-out forwards; }
   .hero-grid .bub { opacity: 0; animation: bubIn .5s ease-out forwards; }

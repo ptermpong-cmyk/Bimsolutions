@@ -22,7 +22,7 @@
 <meta name="twitter:image" content="https://bimsolutions-th.com/BiM_Solutions_profile.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Athiti:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Athiti:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
 <!-- Supabase JS SDK -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./supabase-config.js"></script>
@@ -104,7 +104,7 @@
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
   }
-  html[lang="en"] body { font-family: 'Inter', system-ui, sans-serif; }
+  html[lang="en"] body { font-family: 'Athiti','Inter', system-ui, sans-serif; }
 
   [data-i18n-en] { display: none; }
   html[lang="en"] [data-i18n-th] { display: none; }
@@ -177,7 +177,7 @@
   .mega-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
   @media (max-width: 700px) { .mega-cols { grid-template-columns: 1fr; } }
   .mega-col-title {
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: 'Athiti', sans-serif;
     color: var(--ink-3); font-size: 11px;
     letter-spacing: 1.5px; text-transform: uppercase; font-weight: 600;
     margin-bottom: 12px; padding-bottom: 10px;
@@ -210,7 +210,7 @@
     display: inline-block;
     background: var(--accent); color: #fff;
     padding: 1px 6px; border-radius: 4px;
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: 'Athiti', sans-serif;
     font-size: 9px; letter-spacing: .5px; text-transform: uppercase;
     font-weight: 700; margin-left: 6px; vertical-align: 1px;
   }
@@ -218,7 +218,7 @@
   .lang-switch {
     display: flex; align-items: center;
     background: var(--bg-2); border: 1px solid var(--line);
-    border-radius: 999px; padding: 3px; font-family: 'Space Grotesk', sans-serif;
+    border-radius: 999px; padding: 3px; font-family: 'Athiti', sans-serif;
   }
   .lang-switch button {
     background: none; border: none; color: var(--ink-3);
@@ -270,7 +270,7 @@
     display: inline-flex; align-items: center; gap: 8px;
     background: var(--accent-dim); color: var(--accent-soft);
     padding: 8px 16px; border-radius: 999px;
-    font-family: 'Space Grotesk', sans-serif; font-size: 13px;
+    font-family: 'Athiti', sans-serif; font-size: 13px;
     letter-spacing: .8px; text-transform: uppercase;
     border: 1px solid rgba(59,130,246,.25);
     margin-bottom: 28px;
@@ -312,7 +312,7 @@
   .stat:first-child { border-left: none; }
   @media (max-width: 720px) { .stat { border-left: none; } }
   .stat-num {
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: 'Athiti', sans-serif;
     font-size: 40px; font-weight: 700; color: var(--accent); line-height: 1;
   }
   .stat-lbl { font-size: 14px; color: var(--ink-3); margin-top: 8px; }
@@ -320,7 +320,7 @@
   /* SECTION */
   section { padding: 100px 0; position: relative; }
   .kicker {
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: 'Athiti', sans-serif;
     color: var(--accent); font-size: 13px; letter-spacing: 2px;
     text-transform: uppercase; font-weight: 500;
     margin-bottom: 16px; display: block;
@@ -346,7 +346,7 @@
   }
   .value:hover { border-color: var(--accent); transform: translateY(-4px); }
   .value .num {
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: 'Athiti', sans-serif;
     font-size: 60px; font-weight: 700; color: var(--accent); opacity: .18;
     position: absolute; top: 20px; right: 24px; line-height: 1;
   }
@@ -392,7 +392,7 @@
     position: absolute; top: 16px; right: 16px;
     background: var(--accent-dim); color: var(--accent-soft);
     padding: 4px 10px; border-radius: 999px;
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: 'Athiti', sans-serif;
     font-size: 10px; letter-spacing: 1px; text-transform: uppercase;
     border: 1px solid rgba(59,130,246,.25);
   }
@@ -418,7 +418,7 @@
   }
   .std:hover { border-color: var(--accent); background: linear-gradient(90deg, var(--accent-dim), transparent); }
   .std-code {
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: 'Athiti', sans-serif;
     background: var(--accent); color: #fff;
     padding: 8px 14px; border-radius: 8px;
     font-weight: 700; font-size: 14px; white-space: nowrap;
@@ -440,11 +440,11 @@
     width: 72px; height: 72px; border-radius: 50%;
     background: var(--bg-2); border: 2px solid var(--accent);
     display: grid; place-items: center;
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: 'Athiti', sans-serif;
     font-weight: 700; font-size: 24px; color: var(--accent);
   }
   .step-name { font-size: 15px; font-weight: 500; }
-  .arrow { color: var(--accent); opacity: .5; font-family: 'Space Grotesk', sans-serif; font-size: 24px; }
+  .arrow { color: var(--accent); opacity: .5; font-family: 'Athiti', sans-serif; font-size: 24px; }
   @media (max-width: 640px) { .arrow { display: none; } }
 
   /* COURSES */
@@ -482,7 +482,7 @@
     display: inline-flex; align-items: center; gap: 6px;
     background: var(--accent-dim); color: var(--accent);
     padding: 4px 12px; border-radius: 999px;
-    font-family: 'Space Grotesk', sans-serif; font-size: 11px;
+    font-family: 'Athiti', sans-serif; font-size: 11px;
     letter-spacing: 1px; text-transform: uppercase; font-weight: 700;
     margin-bottom: 16px;
     border: 1px solid var(--accent);
@@ -509,13 +509,13 @@
     margin-bottom: 4px;
   }
   .course-price {
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: 'Athiti', sans-serif;
     font-size: 44px; font-weight: 700; line-height: 1;
     background: linear-gradient(135deg, var(--accent), #93c5fd);
     -webkit-background-clip: text; background-clip: text; color: transparent;
   }
   .course-price-old {
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: 'Athiti', sans-serif;
     font-size: 16px; color: var(--ink-3);
     text-decoration: line-through;
   }
@@ -529,7 +529,7 @@
     margin-bottom: 20px;
   }
   .course-coming-soon .cs-label {
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: 'Athiti', sans-serif;
     color: var(--accent); font-size: 11px;
     letter-spacing: 1.5px; text-transform: uppercase; font-weight: 700;
     margin-bottom: 4px;
@@ -637,7 +637,7 @@
     display: inline-block;
     background: rgba(255,255,255,.2);
     padding: 4px 12px; border-radius: 999px;
-    font-family: 'Space Grotesk', sans-serif; font-size: 11px;
+    font-family: 'Athiti', sans-serif; font-size: 11px;
     letter-spacing: 1.5px; text-transform: uppercase; font-weight: 700;
     color: #fff; margin-bottom: 10px;
     border: 1px solid rgba(255,255,255,.4);
@@ -669,7 +669,7 @@
   .promo-free-badge .free-tag {
     background: var(--accent); color: #fff;
     padding: 3px 12px; border-radius: 999px;
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: 'Athiti', sans-serif;
     font-size: 13px; letter-spacing: 1px;
   }
   .promo-topics {
@@ -842,7 +842,7 @@
   .oauth-divider {
     display: flex; align-items: center; gap: 12px;
     margin: 20px 0; color: var(--ink-3); font-size: 12px;
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: 'Athiti', sans-serif;
     letter-spacing: 1px; text-transform: uppercase;
   }
   .oauth-divider::before, .oauth-divider::after {
@@ -880,7 +880,7 @@
     width: 30px; height: 30px; border-radius: 50%;
     background: var(--accent); color: #fff;
     display: grid; place-items: center;
-    font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 13px;
+    font-family: 'Athiti', sans-serif; font-weight: 700; font-size: 13px;
   }
   .user-name-nav { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .user-dropdown {
@@ -904,7 +904,7 @@
   .status-badge {
     background: var(--accent-dim); color: var(--accent);
     padding: 3px 10px; border-radius: 999px;
-    font-family: 'Space Grotesk', sans-serif; font-size: 11px;
+    font-family: 'Athiti', sans-serif; font-size: 11px;
     font-weight: 600; letter-spacing: .5px; text-transform: uppercase;
   }
   .status-badge.none { background: var(--bg-3); color: var(--ink-3); }
@@ -945,7 +945,7 @@
     padding: 16px; border-radius: 12px; text-align: center;
   }
   .stat-card .num {
-    font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 700;
+    font-family: 'Athiti', sans-serif; font-size: 28px; font-weight: 700;
     color: var(--accent); line-height: 1;
   }
   .stat-card .label {
@@ -979,7 +979,7 @@
   .btn-mini.reject:hover { background: #dc2626; }
   .badge-status {
     display: inline-block; padding: 3px 10px; border-radius: 999px;
-    font-family: 'Space Grotesk', sans-serif; font-size: 10px;
+    font-family: 'Athiti', sans-serif; font-size: 10px;
     font-weight: 600; letter-spacing: .5px; text-transform: uppercase;
   }
   .badge-status.pending { background: #f59e0b22; color: #f59e0b; }
@@ -989,12 +989,12 @@
   .badge-status.expired { background: #6b728022; color: #6b7280; }
   .admin-tag {
     background: var(--accent); color: #fff; padding: 1px 6px; border-radius: 4px;
-    font-family: 'Space Grotesk', sans-serif; font-size: 9px; font-weight: 700;
+    font-family: 'Athiti', sans-serif; font-size: 9px; font-weight: 700;
     letter-spacing: .5px;
   }
   .plan-tag {
     background: var(--accent-dim); color: var(--accent); padding: 2px 8px; border-radius: 4px;
-    font-family: 'Space Grotesk', sans-serif; font-size: 10px; font-weight: 700;
+    font-family: 'Athiti', sans-serif; font-size: 10px; font-weight: 700;
     letter-spacing: .5px; text-transform: uppercase;
   }
   .admin-empty { padding: 40px; text-align: center; color: var(--ink-3); background: var(--bg-2); border-radius: 12px; }
@@ -1029,7 +1029,7 @@
   .license-card { position:relative; width:min(920px,100%); max-height:calc(100vh - 48px); overflow:auto; padding:28px 38px 26px; border:1px solid #dce8fb; border-radius:20px; background:linear-gradient(135deg,#fff 0%,#f6faff 100%); box-shadow:0 28px 70px rgba(33,74,130,.25); color:#14254b; }
   .license-card:before { content:""; position:absolute; right:0; top:0; width:32%; height:180px; background:linear-gradient(135deg,rgba(204,227,255,.7),rgba(232,243,255,.08)); clip-path:polygon(35% 0,100% 0,100% 100%,0 100%); pointer-events:none; }
   .license-head { position:relative; display:flex; align-items:center; justify-content:space-between; margin-bottom:28px; }
-  .license-brand { display:flex; align-items:center; gap:11px; font-family:'Space Grotesk',sans-serif; font-size:20px; font-weight:700; }
+  .license-brand { display:flex; align-items:center; gap:11px; font-family:'Athiti',sans-serif; font-size:20px; font-weight:700; }
   .license-brand-mark { display:grid; place-items:center; width:33px; height:33px; border-radius:9px; color:#fff; background:linear-gradient(135deg,#ff8a1e,#ec5d13); box-shadow:0 8px 16px rgba(236,93,19,.25); }
   .license-brand span { color:#8392aa; font-weight:500; }
   .license-close { position:relative; border:0; background:none; color:#17243a; font-size:33px; line-height:1; cursor:pointer; padding:2px 8px; }
@@ -1049,10 +1049,10 @@
   .license-copy:hover { border-color:#2167e9; color:#2167e9; }
   .license-foot { position:relative; display:flex; align-items:center; justify-content:space-between; margin-top:22px; padding-top:18px; border-top:1px solid #dbe7f7; }
   .license-foot small { display:block; color:#7888a5; margin-top:2px; }
-  .license-logout { border:0; border-radius:12px; padding:14px 26px; background:linear-gradient(135deg,#2677f4,#074bd8); color:#fff; font:700 16px 'Space Grotesk',sans-serif; cursor:pointer; box-shadow:0 9px 18px rgba(20,91,220,.24); }
+  .license-logout { border:0; border-radius:12px; padding:14px 26px; background:linear-gradient(135deg,#2677f4,#074bd8); color:#fff; font:700 16px 'Athiti',sans-serif; cursor:pointer; box-shadow:0 9px 18px rgba(20,91,220,.24); }
   @media (max-width:650px) { .license-card{padding:22px 16px}.license-title-row h2{font-size:31px}.license-live{min-width:auto;padding:10px}.license-title-row{align-items:flex-start}.license-grid{padding:7px}.license-row{grid-template-columns:38px 1fr 34px;gap:8px}.license-label{display:none}.license-value{font-size:13px}.license-foot{align-items:flex-start;gap:14px}.license-logout{padding:12px 15px;font-size:14px} }</style>
 <link rel="stylesheet" href="./brand-refresh.css?v=5" />
-  <link rel="stylesheet" href="./site-v3.css?v=3" />
+  <link rel="stylesheet" href="./site-v3.css?v=4" />
 </head>
 <body>
 
@@ -2233,7 +2233,7 @@
     <div style="padding: 24px 24px 0;">
       <h3 style="margin: 0 0 8px; display: flex; align-items: center; gap: 10px;">
         ⚙️ <span data-i18n-th>ระบบหลังบ้าน</span><span data-i18n-en>Admin Dashboard</span>
-        <span style="background: var(--accent); color: #fff; padding: 2px 8px; border-radius: 4px; font-family: 'Space Grotesk', sans-serif; font-size: 10px; letter-spacing: .5px; font-weight: 700;">ADMIN</span>
+        <span style="background: var(--accent); color: #fff; padding: 2px 8px; border-radius: 4px; font-family: 'Athiti', sans-serif; font-size: 10px; letter-spacing: .5px; font-weight: 700;">ADMIN</span>
       </h3>
       <p class="modal-sub" style="margin: 0 0 20px;">
         <span data-i18n-th>จัดการสมาชิก คำขอทดลองใช้ ผู้ลงทะเบียน และ subscription</span>

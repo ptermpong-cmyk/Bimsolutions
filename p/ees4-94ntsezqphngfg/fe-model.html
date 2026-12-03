@@ -1,10 +1,7 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
-<meta charset="utf-8">
-<meta name="robots" content="noindex, nofollow, noarchive">
-<meta name="referrer" content="no-referrer">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8"><meta name="robots" content="noindex, nofollow, noarchive"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EES-4 แบบจำลองไฟไนต์เอลิเมนต์ (3D Frame)</title>
 <link href="https://fonts.googleapis.com/css2?family=Athiti:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -210,18 +207,21 @@ const drawFrame=(svg,pr,st)=>{els.forEach(e=>line(svg,pr,nodes[e.i],nodes[e.j],O
 const drawGround=(svg,pr)=>{const g=[[-5,-3.2],[5,-3.2],[5,3.2],[-5,3.2]].map(([x,y])=>pr(x,y,0).join(',')).join(' ');mk(svg,'polygon',{points:g,fill:'#f4efe9',stroke:'#d9c7b6'});};
 const supports=(svg,pr)=>nodes.forEach(n=>{if(Math.abs(n.z-zFix)<1e-6){const p=pr(n.x,n.y,n.z);mk(svg,'rect',{x:p[0]-7,y:p[1],width:14,height:7,fill:'#555'});}});
 const AZ=-0.62, EL=0.42;
-const legendTypes=['C','SB','EB','TB','LB','FS','GB','GB2','K','P'].map(g=>`<span style="display:inline-block;width:22px;height:4px;background:${COL[g]};vertical-align:middle;margin-right:6px"></span>${NAME[g]}`).join('<br>');
+/* static report figures: ?v=1..6&lang=en gives English labels (for the English calculation report) */
+const VEN=P.get('lang')==='en', T_=(th,en)=>VEN?en:th;
+const NAME_V=VEN?{C:'Column C1 0.40x0.50',SB:'Side beam SB 0.30x0.60',EB:'Beam EB 0.40x0.50',TB:'Beam TB 0.40x0.50',LB:'Landing beam LB 0.30x0.50',GB:'Grade beam GB 0.35x0.70',GB2:'Beam GB2 0.30x0.50',FS:'Stair slab FS1 (pinned ends)',P:'Bored pile Ø0.60 (fixed at 5D)',K:'Twin-pile cap PC2 2.70x1.00x1.00 (rigid)'}:NAME;
+const legendTypes=['C','SB','EB','TB','LB','FS','GB','GB2','K','P'].map(g=>`<span style="display:inline-block;width:22px;height:4px;background:${COL[g]};vertical-align:middle;margin-right:6px"></span>${NAME_V[g]}`).join('<br>');
 const views=[];
 /* 1. model */
-views.push(()=>view('รูปที่ 8.1 แบบจำลองโครงข้อแข็ง 3 มิติ (Analytical Model)',`${res.nodes} จุดต่อ ; ${res.els} ชิ้นส่วน ; ${res.dof} ระดับขั้นความเสรี ; เสาอยู่ที่ปลายนอกชานพัก กริด 7.72 x 3.80 ม. ; ฐานรากเข็มคู่ PC2 (เข็ม Ø0.60 2 ต้น/เสา ห่าง 1.80 ม. ขวางราง) ยึดแน่นที่ 5D ใต้หัวเข็ม`,AZ,EL,27,640,665,(svg,pr)=>{
+views.push(()=>view(T_('รูปที่ 8.1 แบบจำลองโครงข้อแข็ง 3 มิติ (Analytical Model)','Fig. 1 3D Frame Model (Analytical Model)'),T_(`${res.nodes} จุดต่อ ; ${res.els} ชิ้นส่วน ; ${res.dof} ระดับขั้นความเสรี ; เสาอยู่ที่ปลายนอกชานพัก กริด 7.72 x 3.80 ม. ; ฐานรากเข็มคู่ PC2 (เข็ม Ø0.60 2 ต้น/เสา ห่าง 1.80 ม. ขวางราง) ยึดแน่นที่ 5D ใต้หัวเข็ม`,`${res.nodes} nodes ; ${res.els} members ; ${res.dof} DOF ; columns at the outer ends of the landings, grid 7.72 x 3.80 m ; twin-pile caps PC2 (2 piles Ø0.60 per column at 1.80 m across track) fixed at 5D below the pile head`),AZ,EL,27,640,665,(svg,pr)=>{
   drawGround(svg,pr); drawFrame(svg,pr); supports(svg,pr);
   const lab=(x,y,z,t,c)=>{const p=pr(x,y,z);mk(svg,'text',{x:p[0]+6,y:p[1]-4,'font-size':13,fill:c||'#1F3A5F','font-weight':700},t);};
   lab(UC,-VC,H+0.3,'A2'); lab(-UC,-VC,H+0.3,'A1'); lab(UC,VC,H+0.3,'B2'); lab(-UC,VC,H+0.3,'B1');
   lv.forEach((z,i)=>{const p=pr(UC+1.0,-VC,z);mk(svg,'text',{x:p[0]+60,y:p[1]+4,'font-size':12,fill:'#555'},(i?'+':'±')+z.toFixed(3));});
-  const o=pr(-6,-4,0),ax=[[1.5,0,0,'X (ตามราง)'],[0,1.5,0,'Y (ขวางราง)'],[0,0,1.5,'Z']];ax.forEach(([x,y,z,t])=>{const q=pr(-6+x,-4+y,z);mk(svg,'line',{x1:o[0],y1:o[1],x2:q[0],y2:q[1],stroke:'#333','stroke-width':1.5});mk(svg,'text',{x:q[0]+4,y:q[1],'font-size':12},t);});
+  const o=pr(-6,-4,0),ax=[[1.5,0,0,T_('X (ตามราง)','X (along track)')],[0,1.5,0,T_('Y (ขวางราง)','Y (across track)')],[0,0,1.5,'Z']];ax.forEach(([x,y,z,t])=>{const q=pr(-6+x,-4+y,z);mk(svg,'line',{x1:o[0],y1:o[1],x2:q[0],y2:q[1],stroke:'#333','stroke-width':1.5});mk(svg,'text',{x:q[0]+4,y:q[1],'font-size':12},t);});
 },legendTypes));
 /* 2. loads */
-views.push(()=>view('รูปที่ 8.2 แบบจำลองน้ำหนักบรรทุก (Load Model)',`D: น้ำหนักตัวเอง + แผ่นบันได ${fmt(wDf,0)} กก./ตร.ม. + ชานพัก ${fmt(wDs,0)} กก./ตร.ม. ; L: 500 กก./ตร.ม. ; WX: แรงลมขวางราง V_W = ${fmt(res.Wapplied)} กก. (มยผ. 1311-50)`,AZ,EL,27,640,665,(svg,pr)=>{
+views.push(()=>view(T_('รูปที่ 8.2 แบบจำลองน้ำหนักบรรทุก (Load Model)','Fig. 2 Load Model (DL, LL, Wind Load WLx)'),T_(`D: น้ำหนักตัวเอง + แผ่นบันได ${fmt(wDf,0)} กก./ตร.ม. + ชานพัก ${fmt(wDs,0)} กก./ตร.ม. ; L: 500 กก./ตร.ม. ; WX: แรงลมขวางราง V_W = ${fmt(res.Wapplied)} กก. (มยผ. 1311-50)`,`DL: self weight + stair slab ${fmt(wDf,0)} kg/m² + landing ${fmt(wDs,0)} kg/m² ; LL: 500 kg/m² ; WLx: wind across track V_W = ${fmt(res.Wapplied)} kg (DPT 1311-50)`),AZ,EL,27,640,665,(svg,pr)=>{
   drawGround(svg,pr); drawFrame(svg,pr,{opacity:0.45});
   els.forEach(e=>{const w=e.wD[2]+e.wL[2]; if(e.g==='FS'||e.g==='LB'||e.g==='EB'){const a=nodes[e.i],b=nodes[e.j];for(let s=0.1;s<1;s+=0.2){const x=a.x+(b.x-a.x)*s,y=a.y+(b.y-a.y)*s,z=a.z+(b.z-a.z)*s;
     const p=pr(x,y,z+0.9),q=pr(x,y,z+0.05);mk(svg,'line',{x1:p[0],y1:p[1],x2:q[0],y2:q[1],stroke:'#C0392B','stroke-width':1.1,'marker-end':'url(#ah)'});}}});
@@ -229,35 +229,83 @@ views.push(()=>view('รูปที่ 8.2 แบบจำลองน้ำห
     mk(svg,'line',{x1:p[0],y1:p[1],x2:q[0],y2:q[1],stroke:'#2E7D32','stroke-width':1.6,'marker-end':'url(#ahg)'});}}});
   const df=mk(svg,'defs',{});const m=mk(df,'marker',{id:'ah',markerWidth:6,markerHeight:6,refX:5,refY:3,orient:'auto'});mk(m,'path',{d:'M0,0 L6,3 L0,6 z',fill:'#C0392B'});
   const m2=mk(df,'marker',{id:'ahg',markerWidth:7,markerHeight:7,refX:6,refY:3.5,orient:'auto'});mk(m2,'path',{d:'M0,0 L7,3.5 L0,7 z',fill:'#2E7D32'});
-},`<span style="color:#C0392B">↓</span> น้ำหนักแผ่กระจาย D + L บนแผ่นบันได FS1, คาน LB, คาน EB<br><span style="color:#2E7D32">→</span> แรงลม WX บนเสาแนวต้นลม (แนว A) ตามความสูง p(z) A_solid / H<br>WY (ตามราง) = 0.5 WX บนเสาแนว 1<br>Load combinations: U1 = 1.4D+1.7L ; U2 = 0.75(1.4D+1.7L) ± 1.6W ; U3 = 0.9D ± 1.6W`));
+},T_(`<span style="color:#C0392B">↓</span> น้ำหนักแผ่กระจาย D + L บนแผ่นบันได FS1, คาน LB, คาน EB<br><span style="color:#2E7D32">→</span> แรงลม WX บนเสาแนวต้นลม (แนว A) ตามความสูง p(z) A_solid / H<br>WY (ตามราง) = 0.5 WX บนเสาแนว 1<br>`,`<span style="color:#C0392B">↓</span> Distributed DL + LL on stair slab FS1, beams LB and EB<br><span style="color:#2E7D32">→</span> Wind WLx on windward columns (line A), p(z) A_solid / H<br>WLy (along track) = 0.5 WLx on columns of line 1<br>`)+`Load combinations: U1 = 1.4D+1.7L ; U2 = 0.75(1.4D+1.7L) ± 1.6W ; U3 = 0.9D ± 1.6W`));
 /* 3. deformed WX */
-views.push(()=>view('รูปที่ 8.3 การเสียรูปภายใต้แรงลมขวางราง (WX, น้ำหนักใช้งาน)',`การเคลื่อนตัวด้านข้างที่ยอด Δ = ${fmt(res.dX,1)} มม. ≤ H/500 = ${fmt(H*1000/500,1)} มม. ; ขยายสเกล x 120`,AZ,EL,27,640,665,(svg,pr)=>{
+views.push(()=>view(T_('รูปที่ 8.3 การเสียรูปภายใต้แรงลมขวางราง (WX, น้ำหนักใช้งาน)','Fig. 3 Deformed Shape under Wind Load WLx (service)'),T_(`การเคลื่อนตัวด้านข้างที่ยอด Δ = ${fmt(res.dX,1)} มม. ≤ H/500 = ${fmt(H*1000/500,1)} มม. ; ขยายสเกล x 120`,`Top lateral displacement Δ = ${fmt(res.dX,1)} mm ≤ H/500 = ${fmt(H*1000/500,1)} mm ; magnified x 120`),AZ,EL,27,640,665,(svg,pr)=>{
   drawGround(svg,pr); drawFrame(svg,pr,{stroke:'#c9d3e0'});
   const amp=120; els.forEach(e=>{const a=nodes[e.i],b=nodes[e.j];const da=[0,1,2].map(d=>U.WX[6*e.i+d]*amp),db=[0,1,2].map(d=>U.WX[6*e.j+d]*amp);
     line(svg,pr,{x:a.x+da[0],y:a.y+da[1],z:a.z+da[2]},{x:b.x+db[0],y:b.y+db[1],z:b.z+db[2]},{stroke:COL[e.g],'stroke-width':2.2});});
-},`เส้นจาง = รูปเดิม ; เส้นเข้ม = รูปที่เสียรูป<br>Δ ยอด (WX) = ${fmt(res.dX,1)} มม. ; Δ ยอด (WY) = ${fmt(res.dY,1)} มม.`));
+},T_(`เส้นจาง = รูปเดิม ; เส้นเข้ม = รูปที่เสียรูป<br>Δ ยอด (WX) = ${fmt(res.dX,1)} มม. ; Δ ยอด (WY) = ${fmt(res.dY,1)} มม.`,`Faint = undeformed ; dark = deformed<br>Δ top (WLx) = ${fmt(res.dX,1)} mm ; Δ top (WLy) = ${fmt(res.dY,1)} mm`)));
 /* 4. BMD gravity */
 const bmd=(cb,groups,scale,colr)=>(svg,pr)=>{drawGround(svg,pr); drawFrame(svg,pr,{stroke:'#c9d3e0'});
   els.filter(e=>groups.includes(e.g)).forEach(e=>{const st=stations(e,cb,12),a=nodes[e.i],b=nodes[e.j];const vert=e.g==='C';
     const dir=vert?e.R[2]:e.R[1]; const key=vert?'My':'Mz';
     const pts=st.map(s=>{const t=s.x/e.L;const x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t,z=a.z+(b.z-a.z)*t;const m=-s[key]*scale;return pr(x+dir[0]*m,y+dir[1]*m,z+dir[2]*m);});
     const p0=pr(a.x,a.y,a.z),p1=pr(b.x,b.y,b.z);
-    mk(svg,'polygon',{points:[p0,...pts,p1].map(p=>p.join(',')).join(' '),fill:colr,'fill-opacity':0.35,stroke:colr,'stroke-width':1});});};
-views.push(()=>view('รูปที่ 8.4 แผนภาพโมเมนต์ดัดในคาน (U1 = 1.4D + 1.7L)',`LB M⁺ = ${fmt(res.MLB_pos)} ; SB M⁺/M⁻ = ${fmt(res.MSB_pos)} / ${fmt(res.MSB_neg)} ; EB M⁻ = ${fmt(res.MEB_neg)} ; GB2 M⁺ = ${fmt(res.MGB2_pos)} กก.-ม. (ค่าสูงสุดทุกกรณีรวมน้ำหนัก)`,AZ,EL,27,640,665,
-  bmd('U1',['LB','SB','EB','TB','GB','GBL','GB2'],0.00012,'#C0392B'),`โมเมนต์ดัดรอบแกนหลัก วาดด้านรับแรงดึง<br>แผ่นบันได FS1 ปลายข้อหมุน (ตามสมมติฐานหัวข้อ 3)`));
+    mk(svg,'polygon',{points:[p0,...pts,p1].map(p=>p.join(',')).join(' '),fill:colr,'fill-opacity':0.35,stroke:colr,'stroke-width':1});
+    /* value labels at key points: peak moment of members at ground and first landing level, and column ends below +2.833 */
+    const zm=Math.min(a.z,b.z), lab=vert?(zm<lv[1]-0.01):(Math.abs(a.z-lv[1])<1e-3||Math.abs(a.z)<1e-3);
+    if(lab){let k=0;st.forEach((s,i)=>{if(Math.abs(s[key])>Math.abs(st[k][key]))k=i;}); const v=st[k][key]; if(Math.abs(v)>300){
+      const p=pts[k]; mk(svg,'text',{x:p[0]+3,y:p[1]-3,'font-size':11,fill:'#111','font-weight':700,stroke:'#fff','stroke-width':3,'paint-order':'stroke'},fmt(Math.abs(v)));}}});};
+views.push(()=>view(T_('รูปที่ 8.4 แผนภาพโมเมนต์ดัดในคาน (U1 = 1.4D + 1.7L)','Fig. 4 Bending Moment Diagram, Beams [1.40DL+1.70LL]'),T_(`LB M⁺ = ${fmt(res.MLB_pos)} ; SB M⁺/M⁻ = ${fmt(res.MSB_pos)} / ${fmt(res.MSB_neg)} ; EB M⁻ = ${fmt(res.MEB_neg)} ; GB2 M⁺ = ${fmt(res.MGB2_pos)} กก.-ม. (ค่าสูงสุดทุกกรณีรวมน้ำหนัก)`,`LB M⁺ = ${fmt(res.MLB_pos)} ; SB M⁺/M⁻ = ${fmt(res.MSB_pos)} / ${fmt(res.MSB_neg)} ; EB M⁻ = ${fmt(res.MEB_neg)} ; GB2 M⁺ = ${fmt(res.MGB2_pos)} kg-m (envelope of all combinations)`),AZ,EL,27,640,665,
+  bmd('U1',['LB','SB','EB','TB','GB','GBL','GB2'],0.00012,'#C0392B'),T_(`โมเมนต์ดัดรอบแกนหลัก วาดด้านรับแรงดึง<br>แผ่นบันได FS1 ปลายข้อหมุน (ตามสมมติฐานหัวข้อ 3)`,`Major-axis bending moment, drawn on the tension side<br>Stair slab FS1 pinned at both ends`)));
 /* 5. BMD wind */
-views.push(()=>view('รูปที่ 8.5 แผนภาพโมเมนต์ดัดในเสาและคาน (U2 = 0.75(1.4D+1.7L) + 1.6WX)',`เสา M ขวางราง สูงสุด = ${fmt(res.McX)} กก.-ม. ; คานแนวเสา EB/TB M⁻ = ${fmt(Math.max(res.MEB_neg,res.MTB_neg))} กก.-ม. ; หัวเสาเข็ม M = ${fmt(res.Mpile)} กก.-ม.`,-1.25,0.30,27,620,690,
-  (svg,pr)=>{bmd('U2+X',['C','EB','TB','GB','P'],0.00012,'#1F3A5F')(svg,pr);},`มองตามแนวราง เห็นโครงข้อแข็งแนว 1 และ 2<br>สเกลโมเมนต์เท่ากันทุกชิ้นส่วน`));
+views.push(()=>view(T_('รูปที่ 8.5 แผนภาพโมเมนต์ดัดในเสาและคาน (U2 = 0.75(1.4D+1.7L) + 1.6WX)','Fig. 5 Bending Moment Diagram, Frames 1 & 2 [0.75(1.40DL+1.70LL)+1.60WLx]'),T_(`เสา M ขวางราง สูงสุด = ${fmt(res.McX)} กก.-ม. ; คานแนวเสา EB/TB M⁻ = ${fmt(Math.max(res.MEB_neg,res.MTB_neg))} กก.-ม. ; หัวเสาเข็ม M = ${fmt(res.Mpile)} กก.-ม.`,`Column M across track max = ${fmt(res.McX)} kg-m ; frame beams EB/TB M⁻ = ${fmt(Math.max(res.MEB_neg,res.MTB_neg))} kg-m ; pile head M = ${fmt(res.Mpile)} kg-m`),-1.25,0.30,27,620,690,
+  (svg,pr)=>{bmd('U2+X',['C','EB','TB','GB','P'],0.00012,'#1F3A5F')(svg,pr);},T_(`มองตามแนวราง เห็นโครงข้อแข็งแนว 1 และ 2<br>สเกลโมเมนต์เท่ากันทุกชิ้นส่วน`,`Viewed along the track: frames on lines 1 and 2<br>Same moment scale for all members`)));
 /* 6. axial */
-views.push(()=>view('รูปที่ 8.6 แรงตามแนวแกนในเสาและแรงปฏิกิริยาที่หัวเสาเข็ม (U1)',`เสา Pu สูงสุด = ${fmt(res.Ncol_U1)} กก. ; ใช้งาน D+L ต่อต้น = ${fmt(res.Ppile_S)} กก. ; D+L+W = ${fmt(res.Ppile_SW)} กก. ; แผ่นบันไดรับแรงตามแกนสูงสุด ${fmt(res.Nfs)} กก.`,AZ,EL,27,640,665,(svg,pr)=>{
+views.push(()=>view(T_('รูปที่ 8.6 แรงตามแนวแกนในเสาและแรงปฏิกิริยาที่หัวเสาเข็ม (U1)','Fig. 6 Axial Force Diagram and Pile Head Reactions [1.40DL+1.70LL]'),T_(`เสา Pu สูงสุด = ${fmt(res.Ncol_U1)} กก. ; ใช้งาน D+L ต่อต้น = ${fmt(res.Ppile_S)} กก. ; D+L+W = ${fmt(res.Ppile_SW)} กก. ; แผ่นบันไดรับแรงตามแกนสูงสุด ${fmt(res.Nfs)} กก.`,`Column Pu max = ${fmt(res.Ncol_U1)} kg ; per pile, service DL+LL = ${fmt(res.Ppile_S)} kg ; DL+LL+WL = ${fmt(res.Ppile_SW)} kg ; stair slab max axial force ${fmt(res.Nfs)} kg`),AZ,EL,27,640,665,(svg,pr)=>{
   drawGround(svg,pr);
   const mx=Math.max(...els.filter(e=>e.g==='C'||e.g==='FS').map(e=>Math.abs(stations(e,'U1')[0].N)));
   els.forEach(e=>{const N=stations(e,'U1')[5].N, t=Math.min(1,Math.abs(N)/mx); const mix=(a,b)=>`rgb(${a.map((v,k)=>Math.round(v+(b[k]-v)*(0.25+0.75*t))).join(',')})`;
     const c=e.g==='C'||e.g==='FS'||e.g==='P'?(N<0?mix([213,219,227],[200,40,40]):mix([213,219,227],[30,80,200])):'#e3e7ed';
     line(svg,pr,nodes[e.i],nodes[e.j],{stroke:c,'stroke-width':e.g==='C'||e.g==='P'?5:(e.g==='FS'?4:2)});});
-  els.filter(e=>e.g==='P').forEach(e=>{const n=nodes[e.j],p=pr(n.x,n.y,n.z);const L2=nodes[e.j].y<(nodes[e.j].y>0?VC:-VC);mk(svg,'text',{x:L2?p[0]-8:p[0]+8,y:p[1]+18,'font-size':12.5,fill:'#333','font-weight':700,'text-anchor':L2?'end':'start'},fmt(-stations(e,'U1')[10].N)+' กก.');});
-},`สีแดง = แรงอัด ; สีน้ำเงิน = แรงดึง ; ความเข้มตามขนาดแรง<br>ตัวเลข = แรงอัดตัวคูณ (U1) ที่หัวเสาเข็ม`));
-if(VIEW>0){views[VIEW-1]();} else if(P.get('v')==='all'){views.forEach(v=>v());
+  els.filter(e=>e.g==='P').forEach(e=>{const n=nodes[e.j],p=pr(n.x,n.y,n.z);const L2=nodes[e.j].y<(nodes[e.j].y>0?VC:-VC);mk(svg,'text',{x:L2?p[0]-8:p[0]+8,y:p[1]+18,'font-size':12.5,fill:'#333','font-weight':700,'text-anchor':L2?'end':'start'},fmt(-stations(e,'U1')[10].N)+T_(' กก.',' kg'));});
+},T_(`สีแดง = แรงอัด ; สีน้ำเงิน = แรงดึง ; ความเข้มตามขนาดแรง<br>ตัวเลข = แรงอัดตัวคูณ (U1) ที่หัวเสาเข็ม`,`Red = compression ; blue = tension ; intensity by magnitude<br>Labels = factored compression (U1) at each pile head`)));
+/* ---------- internal forces at key points (?v=kp) : tables for the calculation report (kg, kg-m) ---------- */
+function keyPoints(){
+  const f0=x=>fmt(x,0), CBN={U1:'U1','U2+X':'U2+X','U2-X':'U2−X','U3+X':'U3+X','U3-X':'U3−X','U2+Y':'U2+Y','U2-Y':'U2−Y','U3+Y':'U3+Y','U3-Y':'U3−Y',S:'DL+LL','SW+X':'DL+LL+WLx','SW-X':'DL+LL−WLx'};
+  const colName=(x,y)=>(y<0?'A':'B')+(x<0?'1':'2');
+  const lvName=z=>Math.abs(z-zCapTop)<1e-6?'−0.700':(Math.abs(z)<1e-6?'±0.000':'+'+z.toFixed(3));
+  const peak=(list,fn)=>{let b={v:-Infinity};list.forEach(([e,st])=>ALL.forEach(cb=>{const s=stations(e,cb)[st];const v=fn(s);if(v>b.v)b={v,cb,s};}));return b;};
+  let h='';
+  /* A. columns: base, ground, first storey, top */
+  h+='<h3>A. Column C1 — key points (factored, envelope of U1, U2±X/Y, U3±X/Y)</h3><table><tr><th>Column</th><th>Level</th><th>N<sub>max</sub> (kg)</th><th>N<sub>min</sub> (kg)</th><th>M across track (kg-m)</th><th>M along track (kg-m)</th><th>V<sub>max</sub> (kg)</th></tr>';
+  colX.forEach(x=>colY.forEach(y=>{const cs=els.filter(e=>e.g==='C'&&Math.abs(nodes[e.i].x-x)<1e-6&&Math.abs(nodes[e.i].y-y)<1e-6).sort((a,b)=>nodes[a.i].z-nodes[b.i].z);
+    const pts=[[cs[0],0],[cs[1],0],[cs[1],10],[cs[cs.length-1],10]];
+    pts.forEach(([e,st])=>{const z=st?nodes[e.j].z:nodes[e.i].z, L=[[e,st]];
+      const nx=peak(L,s=>-s.N), nn=peak(L,s=>s.N), mx=peak(L,s=>Math.abs(s.My)), my=peak(L,s=>Math.abs(s.Mz)), vv=peak(L,s=>Math.hypot(s.Vy,s.Vz));
+      h+=`<tr><td>${colName(x,y)}</td><td>${lvName(z)}</td><td>${f0(nx.v)} (${CBN[nx.cb]})</td><td>${f0(-nn.v)} (${CBN[nn.cb]})</td><td>${f0(mx.v)} (${CBN[mx.cb]})</td><td>${f0(my.v)} (${CBN[my.cb]})</td><td>${f0(vv.v)} (${CBN[vv.cb]})</td></tr>`;});}));
+  h+='</table>';
+  /* B. beams: per type and level */
+  const GN={LB:'LB 0.30x0.50',SB:'SB 0.30x0.60',EB:'EB 0.40x0.50',TB:'TB 0.40x0.50',GB:'GB 0.35x0.70 (lines 1/2)',GBL:'GB 0.35x0.70 (lines A/B)',GB2:'GB2 0.30x0.50'};
+  h+='<h3>B. Beams — key points per level (factored envelope)</h3><table><tr><th>Beam</th><th>Level</th><th>M⁻ at support (kg-m)</th><th>M⁺ in span (kg-m)</th><th>V<sub>max</sub> (kg)</th><th>Torsion T (kg-m)</th></tr>';
+  ['GB','GBL','GB2','LB','SB','EB','TB'].forEach(g=>zLev.forEach(z=>{const es=els.filter(e=>e.g===g&&Math.abs(nodes[e.i].z-z)<1e-6); if(!es.length)return;
+    const ends=[];es.forEach(e=>{ends.push([e,0],[e,10]);}); const all=[];es.forEach(e=>{for(let k=0;k<=10;k++)all.push([e,k]);});
+    const mn=peak(ends,s=>-s.Mz), mp=peak(all,s=>s.Mz), vv=peak(all,s=>Math.abs(s.Vy)), tt=peak(all,s=>Math.abs(s.T));
+    h+=`<tr><td>${GN[g]}</td><td>${lvName(z)}</td><td>${mn.v>1?f0(-mn.v)+' ('+CBN[mn.cb]+')':'–'}</td><td>${mp.v>1?f0(mp.v)+' ('+CBN[mp.cb]+')':'–'}</td><td>${f0(vv.v)} (${CBN[vv.cb]})</td><td>${f0(tt.v)}</td></tr>`;}));
+  h+='</table>';
+  /* C. stair slabs */
+  h+='<h3>C. Stair slab FS1 (b = 1.50 m) per flight</h3><table><tr><th>Flight</th><th>From – to (m)</th><th>M⁺ max (kg-m)</th><th>V max (kg)</th><th>N max (kg)</th></tr>';
+  els.filter(e=>e.g==='FS').forEach((e,i)=>{const all=[];for(let k=0;k<=10;k++)all.push([e,k]);const mp=peak(all,s=>Math.abs(s.Mz)), vv=peak(all,s=>Math.abs(s.Vy)), nn=peak(all,s=>Math.abs(s.N));
+    h+=`<tr><td>F${i+1}</td><td>${lvName(nodes[e.i].z)} – ${lvName(nodes[e.j].z)}</td><td>${f0(mp.v)} (${CBN[mp.cb]})</td><td>${f0(vv.v)} (${CBN[vv.cb]})</td><td>${f0(nn.v)} (${CBN[nn.cb]})</td></tr>`;});
+  h+='</table>';
+  /* D. pile heads */
+  h+='<h3>D. Bored piles — forces at pile head (−1.700)</h3><table><tr><th>Pile</th><th>DL+LL (kg)</th><th>DL+LL±WLx (kg)</th><th>U1 (kg)</th><th>U max / min (kg)</th><th>H<sub>u</sub> (kg)</th><th>M<sub>u</sub> (kg-m)</th></tr>';
+  pileTop.forEach(e=>{const n=nodes[e.j], cx=n.x<0?-UC:UC, cy=n.y<0?-VC:VC, side=Math.abs(n.y)>VC?'outer':'inner';
+    const Nat=cb=>-stations(e,cb)[10].N; const Us=ALL.map(Nat);
+    const hh=Math.max(...ALL.map(cb=>{const s=stations(e,cb)[10];return Math.hypot(s.Vy,s.Vz);})), mm=Math.max(...ALL.map(cb=>{const s=stations(e,cb)[10];return Math.hypot(s.My,s.Mz);}));
+    h+=`<tr><td>${colName(cx,cy)} ${side}</td><td>${f0(Nat('S'))}</td><td>${f0(Math.max(Nat('SW+X'),Nat('SW-X')))} / ${f0(Math.min(Nat('SW+X'),Nat('SW-X')))}</td><td>${f0(Nat('U1'))}</td><td>${f0(Math.max(...Us))} / ${f0(Math.min(...Us))}</td><td>${f0(hh)}</td><td>${f0(mm)}</td></tr>`;});
+  h+='</table>';
+  /* E. displacements at landing levels (service wind) */
+  h+='<h3>E. Lateral displacement at each level (service wind, max over the 4 columns)</h3><table><tr><th>Level</th><th>Δ across track, WLx (mm)</th><th>Δ along track, WLy (mm)</th><th>Storey drift ratio (WLx)</th></tr>';
+  let prev=0,pz0=0; zLev.forEach(z=>{const ids=nodes.map((n,i)=>i).filter(i=>Math.abs(nodes[i].z-z)<1e-6&&Math.abs(Math.abs(nodes[i].x)-UC)<1e-6&&Math.abs(Math.abs(nodes[i].y)-VC)<1e-6);
+    const dx=Math.max(...ids.map(i=>Math.abs(U.WX[6*i+1])))*1000, dy=Math.max(...ids.map(i=>Math.abs(U.WY[6*i])))*1000;
+    h+=`<tr><td>${lvName(z)}</td><td>${fmt(dx,1)}</td><td>${fmt(dy,1)}</td><td>${z>0?'1/'+f0((z-pz0)*1000/Math.max(1e-6,dx-prev)):'–'}</td></tr>`; prev=dx; pz0=z;});
+  h+='</table>';
+  document.getElementById('tables').innerHTML='<div id="kp">'+h+'</div>';
+}
+if(P.get('v')==='kp'){keyPoints();}
+else if(VIEW>0){views[VIEW-1]();} else if(P.get('v')==='all'){views.forEach(v=>v());
   const t=document.getElementById('tables'); t.innerHTML='<h2 style="margin:10px 28px;color:#1F3A5F">ผลลัพธ์สรุป (JSON)</h2><pre style="margin:0 28px;font-size:12px">'+JSON.stringify(res,(k,v)=>typeof v==='number'?Math.round(v*10)/10:v,1)+'</pre>';}
 else app();
 

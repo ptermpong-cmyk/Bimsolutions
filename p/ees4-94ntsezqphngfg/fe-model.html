@@ -1,7 +1,10 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
-<meta charset="utf-8"><meta name="robots" content="noindex, nofollow, noarchive"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EES-4 แบบจำลองไฟไนต์เอลิเมนต์ (3D Frame)</title>
 <link href="https://fonts.googleapis.com/css2?family=Athiti:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -30,6 +33,7 @@ const P=new URLSearchParams(location.search), VIEW=+(P.get('v')||0);
 /* ---------- materials, geometry ---------- */
 const fc=280, Ec=15100*Math.sqrt(fc)*1e4, Gc=Ec/2.4, gc=2400;
 const H=18.770, N=106, R=H/N, T=0.28, th=Math.atan(R/T), cs=Math.cos(th);
+const Hw=20.0;   /* design height for wind (m): conservative, above the top level +18.770 */
 const fl=[16,15,15,15,15,15,15]; const lv=[0]; {let z=0; fl.forEach(n=>{z+=n*R; lv.push(z);});}
 const UC=3.86, VC=1.90, UL=2.11, VL=0.825, Bx=2*VC, Lg=2*UC, Lf=4.22, Ls=1.75;
 const zCapTop=-0.70, zPileHead=-1.70, zFix=zPileHead-5*0.60, SP=1.80;
@@ -37,8 +41,8 @@ const zCapTop=-0.70, zPileHead=-1.70, zFix=zPileHead-5*0.60, SP=1.80;
 const wS=0.20/cs*gc, wSt=R/2*gc, wK=2*(0.15*0.20*gc/cs+30)/1.50, wDf=wS+wSt+100+wK;   /* flight, per horizontal m2 */
 const wDs=0.15*gc+100, Bcl=3.30;
 const q=0.5*1.25*25*25/9.81, Iw=1.15, Cg=2.0, Cf=1.3, Linc=Lf/cs;
-const Asol=7*(0.55+0.30*1.10)*Linc*1.5+2*0.40*(H+0.10)+7*0.60*(Lg-0.40);
-const pz=z=>{const hb=H/4, i=Math.min(3,Math.max(0,Math.floor(z/hb))), zt=(i+1)*hb; return Iw*q*Math.max(0.9,Math.pow(zt/10,0.2))*Cg*Cf;};
+const Asol=7*(0.55+0.30*1.10)*Linc*1.5+2*0.40*(Hw+0.10)+7*0.60*(Lg-0.40);
+const pz=z=>{const hb=Hw/4, i=Math.min(3,Math.max(0,Math.floor(z/hb))), zt=(i+1)*hb; return Iw*q*Math.max(0.9,Math.pow(zt/10,0.2))*Cg*Cf;};
 /* ---------- sections (dy = dimension along local y, dz = along local z) ---------- */
 const rect=(dy,dz,fI,fJ)=>{const a=Math.max(dy,dz),b=Math.min(dy,dz),beta=1/3-0.21*(b/a)*(1-Math.pow(b/a,4)/12);
   return {A:dy*dz,Iz:fI*dz*dy**3/12,Iy:fI*dy*dz**3/12,J:fJ*beta*a*b**3,dy,dz};};
@@ -87,8 +91,8 @@ els.forEach(e=>{const a=nodes[e.i],b=nodes[e.j];const d=[b.x-a.x,b.y-a.y,b.z-a.z
   e.swt = e.sw? e.s.A*gc : 0;});
 /* wind line loads on windward columns (service, +Y for WX ; +X for WY) */
 const windOn=(e,dir)=>{if(e.g!=='C')return [0,0,0];const a=nodes[e.i],b=nodes[e.j];const zm=(a.z+b.z)/2;if(zm<0||zm>H)return [0,0,0];
-  if(dir==='X'&&Math.abs(a.y+VC)<1e-6){return [0,pz(zm)*Asol/H/2,0];}
-  if(dir==='Y'&&Math.abs(a.x+UC)<1e-6){return [0.5*pz(zm)*Asol/H/2,0,0];}
+  if(dir==='X'&&Math.abs(a.y+VC)<1e-6){return [0,pz(zm)*Asol/Hw/2,0];}
+  if(dir==='Y'&&Math.abs(a.x+UC)<1e-6){return [0.5*pz(zm)*Asol/Hw/2,0,0];}
   return [0,0,0];};
 /* ---------- local stiffness ---------- */
 function kLocal(e){const {A,Iy,Iz,J}=e.s,L=e.L,E=Ec,G=Gc;const k=Array.from({length:12},()=>new Float64Array(12));
@@ -130,6 +134,10 @@ els.forEach(e=>{const kl=kLocal(e); e.kl=kl; e.cases={};
     for(let i=0;i<3;i++)for(let j=0;j<3;j++)s+=R[i][a%3]*e.kc[3*ba+i][3*bb+j]*R[j][b%3];kg[a][b]=s;}
   const dofs=[...Array(12)].map((_,k)=>(k<6?6*e.i:6*e.j)+k%6);
   dofs.forEach((ga,a)=>dofs.forEach((gb,b)=>{K[ga][gb]+=kg[a][b];}));});
+/* wind on the part between the top level and the design height Hw: point load at the top of each windward column */
+const Ptop=pz(Hw-0.001)*Asol/Hw/2*(Hw-H);
+nodes.forEach((n,i)=>{if(Math.abs(n.z-H)>1e-6||Math.abs(Math.abs(n.x)-UC)>1e-6||Math.abs(Math.abs(n.y)-VC)>1e-6)return;
+  if(Math.abs(n.y+VC)<1e-6)F.WX[6*i+1]+=Ptop; if(Math.abs(n.x+UC)<1e-6)F.WY[6*i]+=0.5*Ptop;});
 /* ---------- solve (Gauss, 4 RHS) ---------- */
 const free=[...Array(nd).keys()].filter(i=>!fixed[i]&&K[i][i]!==0), nf=free.length;
 const Kf=free.map(i=>Float64Array.from(free.map(j=>K[i][j]))), B=free.map(i=>CASES.map(c=>F[c][i]));
@@ -173,7 +181,7 @@ res.Nfs=env(['FS'],s=>Math.abs(s.N),ALL).mx;
 res.MfsU1=env(['FS'],s=>s.Mz,['U1']).mx;
 const top=nodes.map((n,i)=>i).filter(i=>Math.abs(nodes[i].z-H)<1e-6);
 res.dX=Math.max(...top.map(i=>Math.abs(U.WX[6*i+1])))*1000; res.dY=Math.max(...top.map(i=>Math.abs(U.WY[6*i])))*1000;
-res.Wapplied=0; els.forEach(e=>{const w=windOn(e,'X');res.Wapplied+=w[1]*e.L;});
+res.Wapplied=2*Ptop; els.forEach(e=>{const w=windOn(e,'X');res.Wapplied+=w[1]*e.L;}); res.Hw=Hw;
 res.Wt=0; CASES.slice(0,1).forEach(()=>{for(let i=0;i<nd;i+=6){} }); els.forEach(e=>{res.Wt+=(-(e.wD[2]-e.swt))*e.L*(e.g==='FS'?1:1);});
 /* equilibrium: base reactions (pile tips) vs applied */
 res.sumRz_D=pileTop.reduce((s,e)=>s+e.f.D[0]*e.R[0][2],0)-pileTop.length*0;
